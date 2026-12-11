@@ -1,0 +1,32 @@
+<%- include('../partials/header') %>
+<h1>Admin</h1>
+<%- include('_nav') %>
+<div class="card">
+  <p>Provider WhatsApp aktif: <strong><%= provider %></strong> (atur di file <code>.env</code> → <code>WA_PROVIDER</code>).
+  <% stats.forEach(function (s) { %><span class="pill"><%= s.status %>: <%= s.c %></span> <% }) %></p>
+  <div class="inline-forms">
+    <form method="post" action="/admin/whatsapp/test" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input name="phone" placeholder="0812xxxxxxx" required><button class="btn primary">Kirim pesan tes</button>
+    </form>
+    <form method="post" action="/admin/whatsapp/retry" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn">Kirim ulang yang gagal</button></form>
+    <form method="post" action="/admin/escalation/run" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn warn">Jalankan cek eskalasi sekarang</button></form>
+  </div>
+</div>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Waktu</th><th>Penerima</th><th>Nomor</th><th>Pesan</th><th>Status</th><th>Error</th></tr></thead>
+  <tbody>
+  <% if (!rows.length) { %><tr><td colspan="6" class="muted center">Belum ada pesan</td></tr><% } %>
+  <% rows.forEach(function (m) { %>
+    <tr>
+      <td class="nowrap"><%= fmt(m.created_at) %></td><td><%= m.full_name || '-' %></td><td><%= m.phone || '-' %></td>
+      <td class="pre small"><%= m.message %></td>
+      <td><span class="badge wa-<%= m.status %>"><%= m.status %></span><div class="small muted"><%= m.attempts %>x</div></td>
+      <td class="small text-danger"><%= m.last_error || '' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<%- include('../partials/footer') %>

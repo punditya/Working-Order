@@ -1,0 +1,85 @@
+'use strict';
+const path = require('path');
+const express = require('express');
+const session = require('express-session');
+const helmet = require('helmet');
+const config = require('./config');
+const SqliteStore = require('./sessionStore');
+const { loadUser, csrf, verifyCsrf, flashLocals } = require('./middleware');
+const constants = require('./constants');
+const time = require('./time');
+
+/** Routes that accept multipart uploads; they verify CSRF after parsing. */
+const MULTIPART_ROUTES = [/^\/wo\/new$/, /^\/wo\/\d+\/complete$/];
+
+function createApp() {
+  const app = express();
+  if (config.trustProxy) app.set('trust proxy', 1);
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(__dirname, 'views'));
+  app.disable('x-powered-by');
+
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], scriptSrc: ["'self'"],
+        styleSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+        upgradeInsecureRequests: config.cookieSecure ? [] : null,
+      },
+    },
+  }));
+  app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d' }));
+  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+  app.use(session({
+    store: new SqliteStore(),
+    secret: config.sessionSecret,
+    name: 'wo.sid',
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, maxAge: 7 * 24 * 3600 * 1000 },
+  }));
+  app.use(loadUser, csrf, flashLocals);
+  app.use((req, res, next) => {
+    if (req.is('multipart/form-data')) {
+      if (req.method === 'POST' && MULTIPART_ROUTES.some((r) => r.test(req.path))) return next();
+      return res.status(400).send('Upload tidak diizinkan di sini');
+    }
+    verifyCsrf(req, res, next);
+  });
+
+  Object.assign(app.locals, constants, time, { appName: config.appName, maxCeExtensions: config.escalation.maxCeExtensions });
+  app.use((req, res, next) => { res.locals.path = req.path; res.locals.query = req.query; next(); });
+
+  app.use(require('./routes/auth'));
+  app.use(require('./routes/dashboard'));
+  app.use(require('./routes/workorders'));
+  app.use(require('./routes/reports'));
+  app.use(require('./routes/notifications'));
+  app.use(require('./routes/admin'));
+
+  app.use((req, res) => res.status(404).render('error', { title: 'Tidak ditemukan', message: 'Halaman tidak ditemukan.' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    const status = err.status || (err.code && String(err.code).startsWith('LIMIT_') ? 400 : 500);
+    if (status >= 500) console.error(err);
+    const message = status >= 500 ? 'Terjadi kesalahan pada server.' : err.message;
+    if (status < 500 && req.method === 'POST' && req.get('referer') && req.session) {
+      req.session.flash = { type: 'error', message };
+      return res.redirect(303, safeBack(req));
+    }
+    res.status(status).render('error', { title: 'Error', message });
+  });
+  return app;
+}
+
+/** Redirect back only to a same-origin path. */
+function safeBack(req) {
+  try {
+    const ref = new URL(req.get('referer'));
+    if (ref.host === req.get('host')) return ref.pathname + ref.search;
+  } catch { /* ignore */ }
+  return '/';
+}
+
+module.exports = { createApp };

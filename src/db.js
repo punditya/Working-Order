@@ -1,0 +1,169 @@
+'use strict';
+const fs = require('fs');
+const Database = require('better-sqlite3');
+const bcrypt = require('bcryptjs');
+const config = require('./config');
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS departments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL UNIQUE,
+  is_engineering INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  department_id INTEGER REFERENCES departments(id),
+  phone TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS work_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  wo_number TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  location TEXT NOT NULL,
+  priority TEXT NOT NULL DEFAULT 'MEDIUM',
+  department_id INTEGER NOT NULL REFERENCES departments(id),
+  requester_id INTEGER NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL,
+  required_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  hod_id INTEGER REFERENCES users(id),
+  hod_action_at TEXT,
+  hod_note TEXT,
+  assigned_by INTEGER REFERENCES users(id),
+  assigned_at TEXT,
+  estimate_hours REAL,
+  due_at TEXT,
+  unassigned_ce_escalated_at TEXT,
+  unassigned_gm_escalated_at TEXT,
+  overdue_escalated_at TEXT,
+  overdue_escalated_to TEXT,
+  ce_extension_count INTEGER NOT NULL DEFAULT 0,
+  completed_at TEXT,
+  completed_by INTEGER REFERENCES users(id),
+  completion_note TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_wo_status ON work_orders(status);
+CREATE INDEX IF NOT EXISTS idx_wo_dept ON work_orders(department_id);
+
+CREATE TABLE IF NOT EXISTS wo_assignees (
+  wo_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  PRIMARY KEY (wo_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS wo_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  wo_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('before','after')),
+  filename TEXT NOT NULL,
+  original_name TEXT,
+  uploaded_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS wo_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  wo_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id),
+  action TEXT NOT NULL,
+  detail TEXT,
+  old_due_at TEXT,
+  new_due_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hist_wo ON wo_history(wo_id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  wo_id INTEGER REFERENCES work_orders(id) ON DELETE CASCADE,
+  message TEXT NOT NULL,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read);
+
+CREATE TABLE IF NOT EXISTS wa_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id),
+  phone TEXT,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  provider TEXT,
+  last_error TEXT,
+  created_at TEXT NOT NULL,
+  sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_wa_status ON wa_messages(status);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  sid TEXT PRIMARY KEY,
+  sess TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+`;
+
+const DEFAULT_DEPARTMENTS = [
+  ['Engineering', 'ENG', 1],
+  ['Front Office', 'FO', 0],
+  ['Housekeeping', 'HK', 0],
+  ['Food & Beverage Service', 'FBS', 0],
+  ['Food & Beverage Kitchen', 'FBK', 0],
+  ['Sales & Marketing', 'SM', 0],
+  ['Finance & Accounting', 'FIN', 0],
+  ['Human Resources', 'HR', 0],
+  ['Security', 'SEC', 0],
+  ['Executive Office', 'EO', 0],
+];
+
+function open(file) {
+  if (file !== ':memory:') {
+    fs.mkdirSync(config.dataDir, { recursive: true });
+    fs.mkdirSync(config.uploadDir, { recursive: true });
+  }
+  const db = new Database(file);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.exec(SCHEMA);
+  seed(db);
+  return db;
+}
+
+function seed(db) {
+  const deptCount = db.prepare('SELECT COUNT(*) c FROM departments').get().c;
+  if (deptCount === 0) {
+    const ins = db.prepare('INSERT INTO departments (name, code, is_engineering) VALUES (?,?,?)');
+    for (const d of DEFAULT_DEPARTMENTS) ins.run(...d);
+  }
+  const userCount = db.prepare('SELECT COUNT(*) c FROM users').get().c;
+  if (userCount === 0) {
+    db.prepare(
+      'INSERT INTO users (username, password_hash, full_name, role, department_id) VALUES (?,?,?,?,NULL)'
+    ).run(config.admin.username, bcrypt.hashSync(config.admin.password, 10), 'Administrator', 'admin');
+  }
+}
+
+let instance = null;
+module.exports = {
+  get() {
+    if (!instance) instance = open(config.dbFile);
+    return instance;
+  },
+  /** Used by tests: replace the singleton with a fresh in-memory database. */
+  useMemory() {
+    instance = open(':memory:');
+    return instance;
+  },
+};

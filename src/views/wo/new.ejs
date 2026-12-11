@@ -1,0 +1,24 @@
+<%- include('../partials/header') %>
+<h1>Buat Work Order</h1>
+<% if (typeof error !== 'undefined' && error) { %><div class="alert error"><%= error %></div><% } %>
+<form class="card form" method="post" action="/wo/new" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <p class="muted">Departemen: <strong><%= user.department_name || '-' %></strong>. Setelah dikirim, work order masuk ke HOD departemen Anda untuk approval.</p>
+  <label>Judul pekerjaan *<input name="title" maxlength="200" required value="<%= form.title || '' %>" placeholder="mis. AC kamar 512 tidak dingin"></label>
+  <label>Lokasi *<input name="location" maxlength="200" required value="<%= form.location || '' %>" placeholder="mis. Kamar 512 / Lobby / Kitchen"></label>
+  <label>Deskripsi masalah *<textarea name="description" rows="5" maxlength="5000" required><%= form.description || '' %></textarea></label>
+  <div class="grid2">
+    <label>Prioritas
+      <select name="priority">
+        <% Object.keys(PRIORITY).forEach(function (p) { %><option value="<%= p %>" <%= (form.priority || 'MEDIUM') === p ? 'selected' : '' %>><%= PRIORITY[p] %></option><% }) %>
+      </select>
+    </label>
+    <label>Dibutuhkan selesai tanggal *<input type="date" name="required_by" min="<%= today %>" required value="<%= form.required_by || '' %>"></label>
+  </div>
+  <label>Foto (maks. <%= maxFiles %> gambar)
+    <input type="file" name="photos" accept="image/*" multiple data-preview="preview-new" data-max="<%= maxFiles %>">
+  </label>
+  <div id="preview-new" class="thumbs"></div>
+  <button class="btn primary">Kirim Work Order</button>
+</form>
+<%- include('../partials/footer') %>

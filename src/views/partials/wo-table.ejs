@@ -1,0 +1,19 @@
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>No. WO</th><th>Pekerjaan</th><th>Dept</th><th>Status</th><th>Dibutuhkan</th><th>Target / Selesai</th><th>Teknisi</th></tr></thead>
+  <tbody>
+  <% if (!items.length) { %><tr><td colspan="7" class="muted center">Tidak ada data</td></tr><% } %>
+  <% items.forEach(function (w) { %>
+    <tr>
+      <td><a href="/wo/<%= w.id %>"><strong><%= w.wo_number %></strong></a><% if (w.why) { %><div class="why"><%= w.why %></div><% } %></td>
+      <td><a href="/wo/<%= w.id %>"><%= w.title %></a><div class="muted small"><%= w.location %></div></td>
+      <td><%= w.department_name %></td>
+      <td><%- include('badge', { w: w }) %></td>
+      <td><%= fmt(w.required_by, false) %></td>
+      <td><%= w.status === 'COMPLETED' ? fmt(w.completed_at) : fmt(w.due_at) %></td>
+      <td><%= w.assignee_names || '-' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>

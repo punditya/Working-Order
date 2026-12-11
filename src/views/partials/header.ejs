@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= appName %></title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<% if (user) { %>
+<header class="topbar">
+  <a class="brand" href="/"><span class="logo">WO</span> <%= appName %></a>
+  <button class="menu-toggle" type="button" aria-label="Menu" data-toggle="nav">☰</button>
+  <nav id="nav">
+    <a href="/" class="<%= path === '/' ? 'active' : '' %>">Dashboard</a>
+    <a href="/wo" class="<%= path.startsWith('/wo') && path !== '/wo/new' ? 'active' : '' %>">Work Orders</a>
+    <a href="/wo/new" class="<%= path === '/wo/new' ? 'active' : '' %>">+ Buat WO</a>
+    <a href="/reports" class="<%= path.startsWith('/reports') ? 'active' : '' %>">Laporan</a>
+    <% if (user.role === 'admin') { %>
+      <a href="/admin/users" class="<%= path.startsWith('/admin') ? 'active' : '' %>">Admin</a>
+    <% } %>
+    <a href="/notifications" class="notif <%= path.startsWith('/notifications') ? 'active' : '' %>">🔔<% if (unreadCount) { %><span class="count"><%= unreadCount %></span><% } %></a>
+    <a href="/profile" class="me"><%= user.full_name %><small><%= ROLES[user.role] %><%= user.department_name ? ' · ' + user.department_name : '' %></small></a>
+    <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link">Keluar</button></form>
+  </nav>
+</header>
+<% } %>
+<main class="container">
+<% if (flash) { %><div class="alert <%= flash.type %>"><%= flash.message %></div><% } %>

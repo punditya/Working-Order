@@ -1,0 +1,30 @@
+<%- include('../partials/header') %>
+<h1>Admin</h1>
+<%- include('_nav') %>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Nama</th><th>Kode</th><th>Pengguna aktif</th><th>Approver (HOD)</th><th>Ubah</th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (d) { %>
+    <tr>
+      <td><%= d.name %><%= d.is_engineering ? ' (Engineering)' : '' %></td><td><%= d.code %></td><td><%= d.user_count %></td>
+      <td><%= d.approvers || '— (fallback ke GM)' %></td>
+      <td>
+        <form method="post" action="/admin/departments" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="id" value="<%= d.id %>">
+          <input name="name" value="<%= d.name %>" required><input name="code" value="<%= d.code %>" required class="short">
+          <button class="btn small">Simpan</button>
+        </form>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<form method="post" action="/admin/departments" class="card inline-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <strong>Tambah departemen:</strong>
+  <input name="name" placeholder="Nama" required><input name="code" placeholder="KODE" required class="short">
+  <button class="btn primary">Tambah</button>
+</form>
+<%- include('../partials/footer') %>
