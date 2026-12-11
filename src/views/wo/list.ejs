@@ -1,22 +1,27 @@
 <%- include('../partials/header') %>
-<div class="row-between"><h1>Work Orders</h1><a class="btn primary" href="/wo/new">+ Buat Work Order</a></div>
-<form class="card filters" method="get" action="/wo">
-  <input name="q" value="<%= filters.q %>" placeholder="Cari no. WO / judul / lokasi">
-  <select name="status">
-    <option value="">Semua status</option>
-    <option value="PENDING" <%= filters.status === 'PENDING' ? 'selected' : '' %>>Pending (semua)</option>
-    <% Object.keys(STATUS_LABEL).forEach(function (s) { %>
-      <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= STATUS_LABEL[s] %></option>
-    <% }) %>
-    <option value="OVERDUE" <%= filters.status === 'OVERDUE' ? 'selected' : '' %>>Lewat target</option>
-  </select>
-  <select name="department_id">
-    <option value="">Semua departemen</option>
-    <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
-  </select>
-  <label class="inline-label">Dari <input type="date" name="from" value="<%= filters.from %>"></label>
-  <label class="inline-label">s/d <input type="date" name="to" value="<%= filters.to %>"></label>
-  <button class="btn">Filter</button>
-</form>
-<div class="card"><%- include('../partials/wo-table', { items: items }) %></div>
+<div class="page-h">
+  <div><h1>Work Orders</h1><p><%= items.length %> work order<%= filters.status || filters.q || filters.department_id || filters.from || filters.to ? ' sesuai filter' : '' %></p></div>
+  <a class="btn" href="/wo/new"><%- icon('plus') %> Buat Work Order</a>
+</div>
+<section class="card">
+  <form class="card-b filters" method="get" action="/wo">
+    <div class="grow"><label for="q">Cari</label><input id="q" name="q" value="<%= filters.q %>" placeholder="No. WO, judul, lokasi"></div>
+    <div><label for="st">Status</label>
+      <select id="st" name="status">
+        <option value="">Semua status</option>
+        <option value="PENDING" <%= filters.status === 'PENDING' ? 'selected' : '' %>>Pending (semua)</option>
+        <% Object.keys(STATUS_LABEL).forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= STATUS_LABEL[s] %></option><% }) %>
+        <option value="OVERDUE" <%= filters.status === 'OVERDUE' ? 'selected' : '' %>>Lewat target</option>
+      </select></div>
+    <div><label for="dp">Departemen</label>
+      <select id="dp" name="department_id">
+        <option value="">Semua departemen</option>
+        <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
+      </select></div>
+    <div><label for="fr">Dari</label><input id="fr" type="date" name="from" value="<%= filters.from %>"></div>
+    <div><label for="to">Sampai</label><input id="to" type="date" name="to" value="<%= filters.to %>"></div>
+    <div><button class="btn secondary"><%- icon('search') %> Tampilkan</button></div>
+  </form>
+  <%- include('../partials/wo-table', { items: items, emptyText: 'Tidak ada work order yang sesuai.' }) %>
+</section>
 <%- include('../partials/footer') %>

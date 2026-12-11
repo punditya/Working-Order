@@ -1,28 +1,32 @@
 <%- include('../partials/header') %>
-<h1>Admin</h1>
 <%- include('_nav') %>
 <details class="card">
-  <summary><strong>+ Tambah pengguna</strong></summary>
-  <form method="post" action="/admin/users" class="form">
+  <summary class="card-h"><h2><%- icon('plus') %> Tambah pengguna</h2><span class="hint">klik untuk membuka</span></summary>
+  <form method="post" action="/admin/users" class="card-b lg vstack">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <%- include('_user-fields', { u: {} }) %>
-    <button class="btn primary">Tambah</button>
+    <div class="callout flat"><%- icon('info') %><span><b>HOD</b> meng-approve WO departemennya. <b>Eng SPV / ACE</b> assign teknisi &amp; ubah timeline. <b>CE</b> menerima eskalasi &amp; memperpanjang timeline (maks. <%= maxCeExtensions %>x). <b>GM</b> menerima eskalasi akhir. CE/GM juga menjadi approver untuk departemennya sendiri.</span></div>
+    <div><button class="btn">Tambah</button></div>
   </form>
-  <p class="muted small">Catatan role: <b>HOD</b> meng-approve WO departemennya. <b>Eng SPV / ACE</b> assign teknisi & ubah timeline. <b>CE</b> menerima eskalasi & memperpanjang timeline (maks. <%= maxCeExtensions %>x). <b>GM</b> menerima eskalasi akhir. CE/GM juga bertindak sebagai approver untuk departemennya sendiri.</p>
 </details>
-<div class="card table-wrap">
-<table class="table">
-  <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Departemen</th><th>WhatsApp</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-  <% users.forEach(function (u) { %>
-    <tr class="<%= u.active ? '' : 'inactive' %>">
-      <td><%= u.full_name %></td><td><%= u.username %></td><td><%= ROLES[u.role] %></td>
-      <td><%= u.department_name || '-' %></td><td><%= u.phone || '-' %></td>
-      <td><%= u.active ? 'Aktif' : 'Nonaktif' %></td>
-      <td><a href="/admin/users/<%= u.id %>">Edit</a></td>
-    </tr>
-  <% }) %>
-  </tbody>
-</table>
-</div>
+<section class="card">
+  <div class="card-h"><h2>Pengguna <span class="pill count"><%= users.length %></span></h2></div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Nama</th><th>Role</th><th>Departemen</th><th>WhatsApp</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    <% users.forEach(function (u) { %>
+      <tr class="<%= u.active ? '' : 'inactive' %>">
+        <td><b><%= u.full_name %></b><span class="sub"><%= u.username %></span></td>
+        <td><%= ROLES[u.role] %></td>
+        <td><%= u.department_name || '-' %></td>
+        <td class="tnum"><%= u.phone || '-' %></td>
+        <td><span class="badge <%= u.active ? 'ok' : '' %>"><%= u.active ? 'Aktif' : 'Nonaktif' %></span></td>
+        <td class="num"><a class="btn secondary sm" href="/admin/users/<%= u.id %>">Ubah</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
 <%- include('../partials/footer') %>

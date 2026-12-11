@@ -8,6 +8,7 @@ const SqliteStore = require('./sessionStore');
 const { loadUser, csrf, verifyCsrf, flashLocals } = require('./middleware');
 const constants = require('./constants');
 const time = require('./time');
+const { icon } = require('./icons');
 
 /** Routes that accept multipart uploads; they verify CSRF after parsing. */
 const MULTIPART_ROUTES = [/^\/wo\/new$/, /^\/wo\/\d+\/complete$/];
@@ -48,7 +49,11 @@ function createApp() {
     verifyCsrf(req, res, next);
   });
 
-  Object.assign(app.locals, constants, time, { appName: config.appName, maxCeExtensions: config.escalation.maxCeExtensions });
+  Object.assign(app.locals, constants, time, {
+    appName: config.appName, maxCeExtensions: config.escalation.maxCeExtensions, icon,
+    STATUS_BADGE: { PENDING_HOD: 'warn', PENDING_ASSIGNMENT: 'warn', IN_PROGRESS: 'run', COMPLETED: 'ok', REJECTED: '', CANCELLED: '' },
+    initials: (name) => String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?',
+  });
   app.use((req, res, next) => { res.locals.path = req.path; res.locals.query = req.query; next(); });
 
   app.use(require('./routes/auth'));

@@ -4,6 +4,7 @@
  * (Pending / On Progress / Selesai), dates, technicians, before & after photos.
  */
 const fs = require('fs');
+const path = require('path');
 const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
 const config = require('../config');
@@ -11,6 +12,9 @@ const wos = require('./workorders');
 const { filePath } = require('./uploads');
 const { STATUS_LABEL, STATUS_GROUP, PRIORITY } = require('../constants');
 const { fmt, nowIso, durationLabel } = require('../time');
+
+const LOGO = path.join(__dirname, '..', '..', 'public', 'logos', 'alogo.png');
+const BRAND = '#7a1f1f';
 
 function build(user, filters) {
   const rows = wos.list(user, { ...filters, limit: 5000 }).map((w) => {
@@ -52,15 +56,18 @@ function pdf(user, filters, deptName, out) {
   doc.pipe(out);
   const W = doc.page.width - 60;
 
-  doc.fontSize(16).font('Helvetica-Bold').text(`Laporan Work Order — ${deptName || 'Semua Departemen'}`);
+  if (fs.existsSync(LOGO)) { doc.image(LOGO, 30, 26, { height: 40 }); doc.x = 84; doc.y = 28; }
+  doc.fontSize(16).font('Helvetica-Bold').fillColor(BRAND).text(`Laporan Work Order — ${deptName || 'Semua Departemen'}`);
   doc.fontSize(9).font('Helvetica').fillColor('#555')
     .text(`${config.appName}  •  Dicetak ${fmt(nowIso())} oleh ${user.full_name}`)
     .text(filterText(filters, deptName));
+  doc.x = 30;
+  doc.y = Math.max(doc.y, 72);
   doc.moveDown(0.6).fillColor('#000');
 
   // Summary boxes
   const boxes = [
-    ['Total', summary.total, '#334155'], ['Pending', summary.Pending, '#b45309'],
+    ['Total', summary.total, BRAND], ['Pending', summary.Pending, '#b45309'],
     ['On Progress', summary['On Progress'], '#1d4ed8'], ['Selesai', summary.Selesai, '#15803d'],
     ['Lewat Target', summary.overdue, '#b91c1c'], ['Ditolak/Batal', summary['Ditolak/Batal'], '#6b7280'],
   ];
@@ -78,13 +85,13 @@ function pdf(user, filters, deptName, out) {
   // Overview table
   const cols = [
     ['No. WO', 70], ['Dept', 55], ['Pekerjaan / Lokasi', 165], ['Status', 75], ['Dibuat', 70],
-    ['Dibutuhkan', 55], ['Selesai / Estimasi', 95], ['Teknisi', 110], ['Perpanj. CE', 45],
+    ['Dibutuhkan', 55], ['Selesai / Estimasi', 95], ['Teknisi', 110], ['Ext. CE', 45],
   ];
   const scale = W / cols.reduce((a, c) => a + c[1], 0);
   cols.forEach((c) => { c[1] *= scale; });
   const header = () => {
     const y = doc.y;
-    doc.rect(30, y, W, 16).fill('#e2e8f0').fillColor('#000').font('Helvetica-Bold').fontSize(8);
+    doc.rect(30, y, W, 16).fill('#f3dddd').fillColor('#3a0f10').font('Helvetica-Bold').fontSize(8);
     let x = 30;
     for (const [h, w] of cols) { doc.text(h, x + 3, y + 4, { width: w - 6 }); x += w; }
     doc.y = y + 16;
@@ -115,7 +122,7 @@ function pdf(user, filters, deptName, out) {
   // Detail pages with photos
   for (const r of rows) {
     doc.addPage();
-    doc.fontSize(13).font('Helvetica-Bold').text(`${r.wo_number} — ${r.title}`);
+    doc.fontSize(13).font('Helvetica-Bold').fillColor(BRAND).text(`${r.wo_number} — ${r.title}`).fillColor('#000');
     doc.fontSize(9).font('Helvetica').fillColor(r.isOverdue ? '#b91c1c' : '#000')
       .text(`Status: ${STATUS_LABEL[r.status]}${r.isOverdue ? ' (LEWAT TARGET)' : ''}`).fillColor('#000');
     const info = [
@@ -186,7 +193,10 @@ async function excel(user, filters, deptName, out) {
   wb.created = new Date();
 
   const s = wb.addWorksheet('Ringkasan');
-  s.addRow([`Laporan Work Order — ${deptName || 'Semua Departemen'}`]).font = { bold: true, size: 14 };
+  s.addRow([`Laporan Work Order — ${deptName || 'Semua Departemen'}`]).font = { bold: true, size: 14, color: { argb: 'FF7A1F1F' } };
+  if (fs.existsSync(LOGO)) {
+    s.addImage(wb.addImage({ filename: LOGO, extension: 'png' }), { tl: { col: 5.2, row: 0 }, ext: { width: 70, height: 60 }, editAs: 'absolute' });
+  }
   s.addRow([`Dicetak ${fmt(nowIso())} oleh ${user.full_name}`]);
   s.addRow([filterText(filters, deptName)]);
   s.addRow([]);
@@ -235,7 +245,7 @@ async function excel(user, filters, deptName, out) {
     { header: 'Link', key: 'link', width: 30 },
   ];
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7A1F1F' } };
   ws.getRow(1).alignment = { vertical: 'middle', wrapText: true };
   const imgBCol = 20, imgACol = 21; // zero-based column index for images
 

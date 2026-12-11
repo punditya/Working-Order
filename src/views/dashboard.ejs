@@ -1,19 +1,20 @@
 <%- include('partials/header') %>
-<h1>Dashboard</h1>
-<div class="stats">
-  <a class="stat pending" href="/wo?status=PENDING"><span><%= counts.Pending %></span>Pending</a>
-  <a class="stat progress" href="/wo?status=IN_PROGRESS"><span><%= counts['On Progress'] %></span>On Progress</a>
-  <a class="stat done" href="/wo?status=COMPLETED"><span><%= counts.Selesai %></span>Selesai</a>
-  <a class="stat overdue" href="/wo?status=OVERDUE"><span><%= counts.overdue %></span>Lewat Target</a>
+<div class="page-h">
+  <div><h1>Dashboard</h1><p>Halo, <strong><%= user.full_name %></strong> · <%= ROLES[user.role] %><%= user.department_name ? ' · ' + user.department_name : '' %></p></div>
+  <a class="btn" href="/wo/new"><%- icon('plus') %> Buat Work Order</a>
 </div>
-
+<div class="kpis">
+  <a class="card kpi" href="/wo?status=PENDING"><div class="k"><span class="dot warn"></span>Pending</div><div class="v"><%= counts.Pending %></div><div class="h">menunggu approval / assign</div></a>
+  <a class="card kpi" href="/wo?status=IN_PROGRESS"><div class="k"><span class="dot run"></span>On Progress</div><div class="v"><%= counts['On Progress'] %></div><div class="h">sedang dikerjakan</div></a>
+  <a class="card kpi" href="/wo?status=COMPLETED"><div class="k"><span class="dot ok"></span>Selesai</div><div class="v"><%= counts.Selesai %></div><div class="h">pekerjaan selesai</div></a>
+  <a class="card kpi" href="/wo?status=OVERDUE"><div class="k"><span class="dot bad"></span>Lewat Target</div><div class="v"><%= counts.overdue %></div><div class="h <%= counts.overdue ? 'bad' : '' %>"><%= counts.overdue ? 'perlu perhatian' : 'semua sesuai waktu' %></div></a>
+</div>
 <section class="card">
-  <h2>Perlu Tindakan Anda <span class="pill"><%= actions.length %></span></h2>
-  <%- include('partials/wo-table', { items: actions }) %>
+  <div class="card-h"><h2>Perlu Tindakan Anda <span class="pill count"><%= actions.length %></span></h2></div>
+  <%- include('partials/wo-table', { items: actions, emptyText: 'Tidak ada yang perlu ditindaklanjuti.' }) %>
 </section>
-
 <section class="card">
-  <div class="row-between"><h2>Work Order Terbaru</h2><a class="btn primary" href="/wo/new">+ Buat Work Order</a></div>
-  <%- include('partials/wo-table', { items: recent }) %>
+  <div class="card-h"><h2>Work Order Terbaru</h2><a class="btn secondary sm" href="/wo">Lihat semua</a></div>
+  <%- include('partials/wo-table', { items: recent, emptyText: 'Belum ada work order.' }) %>
 </section>
 <%- include('partials/footer') %>

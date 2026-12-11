@@ -1,55 +1,65 @@
 <%- include('partials/header') %>
-<h1>Laporan Work Order</h1>
-<form class="card filters" method="get" action="/reports">
-  <% if (canPickDept) { %>
-  <select name="department_id">
-    <option value="">Semua departemen (laporan Engineering)</option>
-    <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
-  </select>
-  <% } else { %><span class="muted">Departemen: <strong><%= user.department_name %></strong></span><% } %>
-  <select name="status">
-    <option value="">Semua status</option>
-    <option value="PENDING" <%= filters.status === 'PENDING' ? 'selected' : '' %>>Pending</option>
-    <option value="IN_PROGRESS" <%= filters.status === 'IN_PROGRESS' ? 'selected' : '' %>>On Progress</option>
-    <option value="OVERDUE" <%= filters.status === 'OVERDUE' ? 'selected' : '' %>>Lewat target</option>
-    <option value="COMPLETED" <%= filters.status === 'COMPLETED' ? 'selected' : '' %>>Selesai</option>
-  </select>
-  <label class="inline-label">Dari <input type="date" name="from" value="<%= filters.from %>"></label>
-  <label class="inline-label">s/d <input type="date" name="to" value="<%= filters.to %>"></label>
-  <button class="btn">Tampilkan</button>
-  <a class="btn danger" href="/reports/export.pdf?<%= qs %>">⬇ PDF</a>
-  <a class="btn success" href="/reports/export.xlsx?<%= qs %>">⬇ Excel</a>
-</form>
+<div class="page-h">
+  <div><h1>Laporan Work Order</h1><p><%= canPickDept ? 'Laporan Engineering & per departemen' : 'Departemen ' %><% if (!canPickDept) { %><strong><%= user.department_name %></strong><% } %></p></div>
+  <div class="row">
+    <a class="btn secondary" href="/reports/export.pdf?<%= qs %>"><%- icon('pdf') %> Export PDF</a>
+    <a class="btn" href="/reports/export.xlsx?<%= qs %>"><%- icon('sheet') %> Export Excel</a>
+  </div>
+</div>
+<section class="card">
+  <form class="card-b filters" method="get" action="/reports">
+    <% if (canPickDept) { %>
+    <div class="grow"><label for="dp">Departemen</label>
+      <select id="dp" name="department_id">
+        <option value="">Semua departemen</option>
+        <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
+      </select></div>
+    <% } %>
+    <div><label for="st">Status</label>
+      <select id="st" name="status">
+        <option value="">Semua status</option>
+        <option value="PENDING" <%= filters.status === 'PENDING' ? 'selected' : '' %>>Pending</option>
+        <option value="IN_PROGRESS" <%= filters.status === 'IN_PROGRESS' ? 'selected' : '' %>>On Progress</option>
+        <option value="OVERDUE" <%= filters.status === 'OVERDUE' ? 'selected' : '' %>>Lewat target</option>
+        <option value="COMPLETED" <%= filters.status === 'COMPLETED' ? 'selected' : '' %>>Selesai</option>
+      </select></div>
+    <div><label for="fr">Dari</label><input id="fr" type="date" name="from" value="<%= filters.from %>"></div>
+    <div><label for="to">Sampai</label><input id="to" type="date" name="to" value="<%= filters.to %>"></div>
+    <div><button class="btn secondary"><%- icon('search') %> Tampilkan</button></div>
+  </form>
+</section>
 
-<div class="stats">
-  <div class="stat pending"><span><%= summary.Pending %></span>Pending</div>
-  <div class="stat progress"><span><%= summary['On Progress'] %></span>On Progress</div>
-  <div class="stat done"><span><%= summary.Selesai %></span>Selesai</div>
-  <div class="stat overdue"><span><%= summary.overdue %></span>Lewat Target</div>
+<div class="kpis mt-lg">
+  <div class="card kpi"><div class="k"><span class="dot warn"></span>Pending</div><div class="v"><%= summary.Pending %></div><div class="h">dari <%= summary.total %> work order</div></div>
+  <div class="card kpi"><div class="k"><span class="dot run"></span>On Progress</div><div class="v"><%= summary['On Progress'] %></div><div class="h">sedang dikerjakan</div></div>
+  <div class="card kpi"><div class="k"><span class="dot ok"></span>Selesai</div><div class="v"><%= summary.Selesai %></div><div class="h <%= summary.lateDone ? 'bad' : '' %>"><%= summary.lateDone %> selesai terlambat</div></div>
+  <div class="card kpi"><div class="k"><span class="dot bad"></span>Lewat Target</div><div class="v"><%= summary.overdue %></div><div class="h">masih on progress</div></div>
 </div>
 
-<div class="card table-wrap">
-<table class="table">
-  <thead><tr><th>No. WO</th><th>Dept</th><th>Pekerjaan</th><th>Status</th><th>Dibuat</th><th>Dibutuhkan</th><th>Selesai / Estimasi</th><th>Teknisi</th><th>Foto</th></tr></thead>
-  <tbody>
-  <% if (!rows.length) { %><tr><td colspan="9" class="muted center">Tidak ada data</td></tr><% } %>
-  <% rows.forEach(function (r) { %>
-    <tr>
-      <td><a href="/wo/<%= r.id %>"><%= r.wo_number %></a></td>
-      <td><%= r.department_code %></td>
-      <td><%= r.title %><div class="muted small"><%= r.location %></div></td>
-      <td><%- include('partials/badge', { w: r }) %></td>
-      <td><%= fmt(r.created_at) %></td>
-      <td><%= fmt(r.required_by, false) %></td>
-      <td><%= r.status === 'COMPLETED' ? fmt(r.completed_at) : (r.due_at ? fmt(r.due_at) + ' (est.)' : '-') %></td>
-      <td><%= r.assignees.map(function (a) { return a.full_name; }).join(', ') || '-' %></td>
-      <td class="mini-thumbs">
-        <% if (r.photosBefore[0]) { %><img src="/photos/<%= r.photosBefore[0].id %>" alt="sebelum" title="Sebelum" loading="lazy"><% } %>
-        <% if (r.photosAfter[0]) { %><img src="/photos/<%= r.photosAfter[0].id %>" alt="sesudah" title="Sesudah" loading="lazy"><% } %>
-      </td>
-    </tr>
-  <% }) %>
-  </tbody>
-</table>
-</div>
+<section class="card">
+  <div class="card-h"><h2>Rincian</h2><span class="hint">Foto: sebelum · sesudah</span></div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>No. WO</th><th>Pekerjaan</th><th>Status</th><th>Dibuat</th><th>Dibutuhkan</th><th>Selesai / Estimasi</th><th>Teknisi</th><th>Foto</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="8" class="empty">Tidak ada data untuk filter ini.</td></tr><% } %>
+    <% rows.forEach(function (r) { %>
+      <tr>
+        <td class="nowrap"><a class="wo-no" href="/wo/<%= r.id %>"><%= r.wo_number %></a><span class="sub"><%= r.department_code %></span></td>
+        <td class="col-title"><a class="title" href="/wo/<%= r.id %>"><%= r.title %></a><span class="sub"><%= r.location %></span></td>
+        <td class="nowrap"><%- include('partials/badge', { w: r }) %></td>
+        <td class="nowrap tnum"><%= fmt(r.created_at) %></td>
+        <td class="nowrap tnum"><%= fmt(r.required_by, false) %></td>
+        <td class="nowrap tnum"><%= r.status === 'COMPLETED' ? fmt(r.completed_at) : (r.due_at ? fmt(r.due_at) : '-') %><% if (r.status !== 'COMPLETED' && r.due_at) { %><span class="sub">estimasi</span><% } %></td>
+        <td><%= r.assignees.map(function (a) { return a.full_name; }).join(', ') || '-' %></td>
+        <td><div class="thumbs-mini">
+          <% if (r.photosBefore[0]) { %><img src="/photos/<%= r.photosBefore[0].id %>" alt="sebelum" title="Sebelum" loading="lazy"><% } %>
+          <% if (r.photosAfter[0]) { %><img src="/photos/<%= r.photosAfter[0].id %>" alt="sesudah" title="Sesudah" loading="lazy"><% } %>
+        </div></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
 <%- include('partials/footer') %>

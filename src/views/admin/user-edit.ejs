@@ -1,9 +1,9 @@
 <%- include('../partials/header') %>
-<h1>Edit Pengguna</h1>
 <%- include('_nav') %>
-<form method="post" action="/admin/users/<%= u.id %>" class="card form">
+<form method="post" action="/admin/users/<%= u.id %>" class="card narrow">
+  <div class="card-h"><h2>Ubah pengguna · <%= u.username %></h2></div>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <%- include('_user-fields', { u: u }) %>
-  <button class="btn primary">Simpan</button> <a class="btn" href="/admin/users">Batal</a>
+  <div class="card-b lg"><%- include('_user-fields', { u: u }) %></div>
+  <div class="card-h dlg-foot"><a class="btn secondary" href="/admin/users">Batal</a><button class="btn">Simpan</button></div>
 </form>
 <%- include('../partials/footer') %>

@@ -1,32 +1,39 @@
 <%- include('../partials/header') %>
-<h1>Admin</h1>
 <%- include('_nav') %>
-<div class="card">
-  <p>Provider WhatsApp aktif: <strong><%= provider %></strong> (atur di file <code>.env</code> → <code>WA_PROVIDER</code>).
-  <% stats.forEach(function (s) { %><span class="pill"><%= s.status %>: <%= s.c %></span> <% }) %></p>
-  <div class="inline-forms">
+<div class="kpis">
+  <div class="card kpi"><div class="k">Provider aktif</div><div class="v"><%= provider %></div><div class="h">atur di <code>.env</code> → WA_PROVIDER</div></div>
+  <% ['sent','pending','failed','skipped'].forEach(function (s) { var c = (stats.find(function (x) { return x.status === s; }) || {}).c || 0; %>
+    <div class="card kpi"><div class="k"><span class="dot <%= { sent: 'ok', pending: 'run', failed: 'bad', skipped: 'warn' }[s] %>"></span><%= { sent: 'Terkirim', pending: 'Antre', failed: 'Gagal', skipped: 'Dilewati (tanpa nomor)' }[s] %></div><div class="v"><%= c %></div></div>
+  <% }) %>
+</div>
+<section class="card">
+  <div class="card-h"><h2>Tindakan</h2></div>
+  <div class="card-b row">
     <form method="post" action="/admin/whatsapp/test" class="inline-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <input name="phone" placeholder="0812xxxxxxx" required><button class="btn primary">Kirim pesan tes</button>
+      <input name="phone" placeholder="0812xxxxxxx" required aria-label="Nomor WA tujuan"><button class="btn"><%- icon('message') %> Kirim pesan tes</button>
     </form>
-    <form method="post" action="/admin/whatsapp/retry" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn">Kirim ulang yang gagal</button></form>
-    <form method="post" action="/admin/escalation/run" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn warn">Jalankan cek eskalasi sekarang</button></form>
+    <form method="post" action="/admin/whatsapp/retry"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('history') %> Kirim ulang yang gagal</button></form>
+    <form method="post" action="/admin/escalation/run"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('alert') %> Jalankan cek eskalasi</button></form>
   </div>
-</div>
-<div class="card table-wrap">
-<table class="table">
-  <thead><tr><th>Waktu</th><th>Penerima</th><th>Nomor</th><th>Pesan</th><th>Status</th><th>Error</th></tr></thead>
-  <tbody>
-  <% if (!rows.length) { %><tr><td colspan="6" class="muted center">Belum ada pesan</td></tr><% } %>
-  <% rows.forEach(function (m) { %>
-    <tr>
-      <td class="nowrap"><%= fmt(m.created_at) %></td><td><%= m.full_name || '-' %></td><td><%= m.phone || '-' %></td>
-      <td class="pre small"><%= m.message %></td>
-      <td><span class="badge wa-<%= m.status %>"><%= m.status %></span><div class="small muted"><%= m.attempts %>x</div></td>
-      <td class="small text-danger"><%= m.last_error || '' %></td>
-    </tr>
-  <% }) %>
-  </tbody>
-</table>
-</div>
+</section>
+<section class="card">
+  <div class="card-h"><h2>Log pesan</h2><span class="hint">200 terakhir</span></div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Waktu</th><th>Penerima</th><th>Pesan</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="4" class="empty">Belum ada pesan.</td></tr><% } %>
+    <% rows.forEach(function (m) { %>
+      <tr>
+        <td class="nowrap tnum"><%= fmt(m.created_at) %></td>
+        <td class="nowrap"><%= m.full_name || '-' %><span class="sub tnum"><%= m.phone || '-' %></span></td>
+        <td class="pre small"><%= m.message %></td>
+        <td class="nowrap"><span class="badge <%= { sent: 'ok', failed: 'bad', pending: 'run', skipped: 'warn' }[m.status] %>"><%= m.status %></span><span class="sub"><%= m.attempts %>x percobaan</span><% if (m.last_error) { %><span class="sub text-bad"><%= m.last_error %></span><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
 <%- include('../partials/footer') %>

@@ -38,6 +38,7 @@ User berrole CE/GM juga menjadi approver untuk departemennya sendiri. Jika sebua
 ## Fitur
 
 - Form WO dengan lampiran gambar (maks. 6; otomatis diperkecil & dikonversi ke JPG) dan tanggal dibutuhkan selesai
+- Tampilan mengikuti sistem desain L&B / Levante SPA: sidebar, logo Alana, font Plus Jakarta Sans, mode Light/Dark, dan ramah HP
 - Dashboard: Pending / On Progress / Selesai / Lewat Target, plus daftar "Perlu Tindakan Anda"
 - Riwayat lengkap tiap WO (approval, assign, setiap perubahan timeline beserta alasannya, eskalasi)
 - Notifikasi di aplikasi dan WhatsApp untuk setiap kejadian
