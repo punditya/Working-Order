@@ -1,7 +1,9 @@
 'use strict';
-const config = require('../config');
+/**
+ * In-app notifications (the bell in the sidebar). WhatsApp messages are
+ * handled by the notification module (src/notifications), driven by events.
+ */
 const db = require('../db');
-const wa = require('./whatsapp');
 const { nowIso } = require('../time');
 
 /** Active users holding any of the given roles. */
@@ -18,32 +20,20 @@ function usersByIds(ids) {
 }
 
 /**
- * Notify a list of users about a work order: in-app notification + WhatsApp.
+ * Add an in-app notification for each user (once per user).
  * @param {Array<object>} users
- * @param {object} wo work order row (needs id, wo_number, title)
- * @param {string} text  event text (first line of the WA message)
+ * @param {object|null} wo work order row (needs id, wo_number)
+ * @param {string} text
  * @param {object} [opts] { excludeUserId }
  */
 function send(users, wo, text, opts = {}) {
   const seen = new Set();
-  const conn = db.get();
-  const insert = conn.prepare('INSERT INTO notifications (user_id, wo_id, message, created_at) VALUES (?,?,?,?)');
-  const link = wo ? `${config.baseUrl}/wo/${wo.id}` : config.baseUrl;
+  const insert = db.get().prepare('INSERT INTO notifications (user_id, wo_id, message, created_at) VALUES (?,?,?,?)');
   for (const u of users) {
     if (!u || seen.has(u.id) || u.id === opts.excludeUserId) continue;
     seen.add(u.id);
-    const inApp = wo ? `[${wo.wo_number}] ${text}` : text;
-    insert.run(u.id, wo ? wo.id : null, inApp, nowIso());
-    const lines = [`*${config.appName}*`, inApp];
-    if (wo) {
-      lines.push(`Judul: ${wo.title}`);
-      if (wo.location) lines.push(`Lokasi: ${wo.location}`);
-    }
-    lines.push(`Detail: ${link}`);
-    wa.queue(u.id, u.phone, lines.join('\n'));
+    insert.run(u.id, wo ? wo.id : null, wo ? `[${wo.wo_number}] ${text}` : text, nowIso());
   }
-  // Fire-and-forget; failures stay in the outbox for retry.
-  setImmediate(() => wa.processOutbox().catch((e) => console.error('[WA] outbox error', e)));
 }
 
 module.exports = { send, usersByRole, usersByIds };

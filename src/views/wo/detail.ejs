@@ -1,142 +1,192 @@
 <%- include('../partials/header') %>
-<div class="row-between">
+<%
+  var histClass = function (a) {
+    if (/ESCALATED|OVERDUE|REJECTED|CANCELLED/.test(a)) return 'bad';
+    if (/COMPLETED|APPROVED|^VALIDATED/.test(a)) return 'ok';
+    if (/WORK_DONE|VALIDATION_REJECTED/.test(a)) return 'warn';
+    if (/EXTENSION|TIMELINE/.test(a)) return 'warn';
+    return '';
+  };
+  var techNames = wo.assignees.map(function (a) { return a.full_name; }).join(', ');
+%>
+<div class="page-h">
   <div>
-    <h1><%= wo.wo_number %> — <%= wo.title %></h1>
-    <%- include('../partials/badge', { w: wo }) %>
-    <span class="badge prio-<%= wo.priority %>">Prioritas: <%= PRIORITY[wo.priority] %></span>
-    <% if (wo.overdue_escalated_to) { %><span class="badge esc">Eskalasi lewat target: <%= wo.overdue_escalated_to %></span><% } %>
-    <% if (wo.status === 'PENDING_ASSIGNMENT' && wo.unassigned_gm_escalated_at) { %><span class="badge esc">Eskalasi GM (belum assign)</span>
-    <% } else if (wo.status === 'PENDING_ASSIGNMENT' && wo.unassigned_ce_escalated_at) { %><span class="badge esc">Eskalasi CE (belum assign)</span><% } %>
+    <p><a href="/wo">Work Orders</a> / <%= wo.wo_number %></p>
+    <h1><%= wo.title %></h1>
+    <div class="badges">
+      <%- include('../partials/badge', { w: wo }) %>
+      <span class="badge <%= wo.priority === 'URGENT' ? 'bad' : wo.priority === 'HIGH' ? 'warn' : '' %>">Prioritas <%= PRIORITY[wo.priority] %></span>
+      <span class="dept"><%= wo.department_name %></span>
+      <% if (wo.overdue_escalated_to) { %><span class="badge bad"><%- icon('alert', 'sm') %> Eskalasi lewat target: <%= wo.overdue_escalated_to %></span><% } %>
+      <% if (wo.status === 'PENDING_ASSIGNMENT' && wo.unassigned_gm_escalated_at) { %><span class="badge bad"><%- icon('alert', 'sm') %> Eskalasi GM · belum di-assign</span>
+      <% } else if (wo.status === 'PENDING_ASSIGNMENT' && wo.unassigned_ce_escalated_at) { %><span class="badge bad"><%- icon('alert', 'sm') %> Eskalasi CE · belum di-assign</span><% } %>
+    </div>
   </div>
 </div>
 
 <div class="detail-grid">
-  <section class="card">
-    <h2>Informasi</h2>
-    <dl class="info">
-      <dt>Departemen</dt><dd><%= wo.department_name %></dd>
-      <dt>Pengaju</dt><dd><%= wo.requester_name %></dd>
-      <dt>Lokasi</dt><dd><%= wo.location %></dd>
-      <dt>Dibuat</dt><dd><%= fmt(wo.created_at) %></dd>
-      <dt>Dibutuhkan selesai</dt><dd><%= fmt(wo.required_by, false) %></dd>
-      <dt>Approval HOD</dt><dd><%= wo.hod_action_at ? (wo.hod_name || '-') + ' · ' + fmt(wo.hod_action_at) : '-' %><% if (wo.hod_note) { %><div class="muted small"><%= wo.hod_note %></div><% } %></dd>
-      <dt>Teknisi</dt><dd><%= wo.assignees.length ? wo.assignees.map(function (a) { return a.full_name; }).join(', ') : '-' %></dd>
-      <dt>Di-assign</dt><dd><%= wo.assigned_at ? (wo.assigned_by_name || '-') + ' · ' + fmt(wo.assigned_at) : '-' %></dd>
-      <dt>Estimasi awal</dt><dd><%= durationLabel(wo.estimate_hours) %></dd>
-      <dt>Target selesai</dt><dd class="<%= wo.isOverdue ? 'text-danger' : '' %>"><%= fmt(wo.due_at) %></dd>
-      <dt>Perpanjangan CE</dt><dd><%= wo.ce_extension_count %> / <%= maxCeExtensions %></dd>
-      <dt>Selesai</dt><dd><%= wo.completed_at ? fmt(wo.completed_at) + ' · ' + (wo.completed_by_name || '') : '-' %></dd>
-    </dl>
-    <h3>Deskripsi</h3>
-    <p class="pre"><%= wo.description %></p>
-    <% if (wo.completion_note) { %><h3>Catatan penyelesaian</h3><p class="pre"><%= wo.completion_note %></p><% } %>
-  </section>
+  <div>
+    <section class="card">
+      <div class="card-h"><h2>Informasi</h2><span class="hint"><%= wo.wo_number %></span></div>
+      <div class="card-b lg">
+        <dl class="dl">
+          <dt>Pengaju</dt><dd><%= wo.requester_name %> · <%= wo.department_name %></dd>
+          <dt>Lokasi</dt><dd><%= wo.location %></dd>
+          <dt>Dibuat</dt><dd class="tnum"><%= fmt(wo.created_at) %></dd>
+          <dt>Dibutuhkan selesai</dt><dd class="tnum"><%= fmt(wo.required_by, false) %></dd>
+          <dt>Approval HOD</dt><dd><%= wo.hod_action_at ? (wo.hod_name || '-') + ' · ' + fmt(wo.hod_action_at) : '-' %><% if (wo.hod_note) { %><span class="hint"> — <%= wo.hod_note %></span><% } %></dd>
+          <dt>Teknisi</dt><dd><%= techNames || '-' %></dd>
+          <dt>Di-assign</dt><dd><%= wo.assigned_at ? (wo.assigned_by_name || '-') + ' · ' + fmt(wo.assigned_at) : '-' %></dd>
+          <dt>Estimasi mulai</dt><dd class="tnum"><%= fmt(wo.est_start_at || wo.assigned_at) %></dd>
+          <dt>Estimasi awal</dt><dd><%= durationLabel(wo.estimate_hours) %></dd>
+          <dt>Target selesai</dt><dd class="tnum <%= wo.isOverdue ? 'text-bad' : '' %>"><%= fmt(wo.due_at) %><% if (wo.original_due_at && wo.original_due_at !== wo.due_at) { %><span class="hint"> (awal <%= fmt(wo.original_due_at) %>)</span><% } %></dd>
+          <dt>Perubahan timeline</dt><dd class="tnum"><%= wo.timeline_change_count || 0 %>x · perpanjangan CE <%= wo.ce_extension_count %> / <%= maxCeExtensions %></dd>
+          <% if (wo.status === 'WAITING_VALIDATION') { %>
+          <dt>Selesai dikerjakan</dt><dd><%= fmt(wo.work_done_at) %> · menunggu validasi</dd>
+          <% } %>
+          <dt>Selesai</dt><dd><%= wo.completed_at ? fmt(wo.completed_at) + ' · ' + (wo.completed_by_name || '') : '-' %><% if (wo.validated_at) { %><span class="hint"> · divalidasi <%= wo.validated_by_name || '' %>, <%= fmt(wo.validated_at) %></span><% } %></dd>
+        </dl>
+        <h3>Deskripsi</h3>
+        <p class="pre"><%= wo.description %></p>
+        <% if (wo.completion_note) { %><h3>Catatan penyelesaian</h3><p class="pre"><%= wo.completion_note %></p><% } %>
+      </div>
+    </section>
 
-  <aside>
+    <section class="card">
+      <div class="card-h"><h2>Foto</h2></div>
+      <div class="card-b lg photo-cols">
+        <div><h3>Sebelum</h3><div class="gallery">
+          <% if (!wo.photosBefore.length) { %><p class="hint">Tidak ada foto.</p><% } %>
+          <% wo.photosBefore.forEach(function (p) { %><a href="/photos/<%= p.id %>" target="_blank" rel="noopener"><img src="/photos/<%= p.id %>" alt="Foto sebelum" loading="lazy"></a><% }) %>
+        </div></div>
+        <div><h3>Sesudah</h3><div class="gallery">
+          <% if (!wo.photosAfter.length) { %><p class="hint">Belum ada foto.</p><% } %>
+          <% wo.photosAfter.forEach(function (p) { %><a href="/photos/<%= p.id %>" target="_blank" rel="noopener"><img src="/photos/<%= p.id %>" alt="Foto sesudah" loading="lazy"></a><% }) %>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Riwayat</h2></div>
+      <div class="card-b lg">
+        <ol class="timeline">
+          <% wo.history.forEach(function (h) { %>
+            <li class="tl-item <%= histClass(h.action) %>">
+              <div class="tl-h"><b><%= h.user_name || 'Sistem' %></b><time><%= fmt(h.created_at) %></time></div>
+              <div><%= h.detail %></div>
+              <% if (h.new_due_at) { %><div class="tl-due">Target: <%= h.old_due_at ? fmt(h.old_due_at) + ' → ' : '' %><%= fmt(h.new_due_at) %></div><% } %>
+            </li>
+          <% }) %>
+        </ol>
+      </div>
+    </section>
+  </div>
+
+  <div>
     <% if (perms.approve) { %>
     <section class="card action">
-      <h2>Approval HOD</h2>
-      <form method="post" action="/wo/<%= wo.id %>/approve">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label>Catatan (opsional)<input name="note" maxlength="500"></label>
-        <button class="btn success block">Approve &amp; teruskan ke Engineering</button>
-      </form>
-      <form method="post" action="/wo/<%= wo.id %>/reject" class="mt">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label>Alasan penolakan<input name="note" maxlength="500" required></label>
-        <button class="btn danger block" data-confirm="Tolak work order ini?">Tolak</button>
-      </form>
+      <div class="card-h"><h2><%- icon('check') %> Approval HOD</h2></div>
+      <div class="card-b vstack">
+        <form method="post" action="/wo/<%= wo.id %>/approve" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div><label for="an">Catatan (opsional)</label><input id="an" name="note" maxlength="500"></div>
+          <button class="btn ok block">Approve &amp; teruskan ke Engineering</button>
+        </form>
+        <form method="post" action="/wo/<%= wo.id %>/reject" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div><label for="rn">Alasan penolakan</label><input id="rn" name="note" maxlength="500" required></div>
+          <button class="btn danger-outline block" data-confirm="Tolak work order ini?">Tolak</button>
+        </form>
+      </div>
     </section>
     <% } %>
 
     <% if (perms.assign) { %>
     <section class="card action">
-      <h2><%= wo.status === 'PENDING_ASSIGNMENT' ? 'Assign Teknisi' : 'Ubah Teknisi' %></h2>
-      <form method="post" action="/wo/<%= wo.id %>/assign">
+      <div class="card-h"><h2><%- icon('assign') %> <%= wo.status === 'PENDING_ASSIGNMENT' ? 'Assign Teknisi' : 'Ubah Teknisi' %></h2></div>
+      <form method="post" action="/wo/<%= wo.id %>/assign" class="card-b vstack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="checklist">
           <% technicians.forEach(function (t) { var on = wo.assignees.some(function (a) { return a.id === t.id; }); %>
             <label class="check"><input type="checkbox" name="technicians" value="<%= t.id %>" <%= on ? 'checked' : '' %>>
-              <span><%= t.full_name %> <small class="muted"><%= ROLES[t.role] %> · <%= t.active_jobs %> job aktif</small></span></label>
+              <span><%= t.full_name %><small><%= ROLES[t.role] %> · <%= t.active_jobs %> job aktif</small></span></label>
           <% }) %>
         </div>
         <% if (wo.status === 'PENDING_ASSIGNMENT') { %>
-        <label>Estimasi lama pengerjaan
-          <span class="input-group"><input type="number" name="estimate_value" min="0.5" step="0.5" required>
-          <select name="estimate_unit"><option value="hours">jam</option><option value="days">hari</option></select></span>
-        </label>
+        <div><label for="ev">Estimasi lama pengerjaan</label>
+          <span class="input-group"><input id="ev" type="number" name="estimate_value" min="0.5" step="0.5" required>
+          <select name="estimate_unit" aria-label="Satuan"><option value="hours">jam</option><option value="days">hari</option></select></span></div>
+        <div><label for="es">Estimasi mulai (opsional)</label><input id="es" type="datetime-local" name="est_start">
+          <span class="hint">Kosongkan bila mulai sekarang. Target selesai = estimasi mulai + lama pengerjaan.</span></div>
         <% } %>
-        <label>Catatan (opsional)<input name="note" maxlength="500"></label>
-        <button class="btn primary block">Simpan</button>
+        <div><label for="asn"><%= wo.status === 'PENDING_ASSIGNMENT' ? 'Instruksi tambahan (opsional)' : 'Catatan (opsional)' %></label><input id="asn" name="note" maxlength="500"></div>
+        <button class="btn block">Simpan</button>
       </form>
     </section>
     <% } %>
 
     <% if (perms.timeline) { %>
     <section class="card action">
-      <h2><%= perms.timelineMode === 'ce_extension' ? 'Perpanjang Timeline (CE)' : 'Ubah Timeline' %></h2>
-      <% if (perms.timelineMode === 'ce_extension') { %>
-        <p class="alert warn small">Pekerjaan lewat target. Sisa perpanjangan: <strong><%= maxCeExtensions - wo.ce_extension_count %>x</strong>. Jika setelah batas ini belum selesai, otomatis eskalasi ke GM.</p>
-      <% } %>
-      <form method="post" action="/wo/<%= wo.id %>/timeline">
+      <div class="card-h"><h2><%- icon('clock') %> <%= perms.timelineMode === 'ce_extension' ? 'Perpanjang Timeline (CE)' : 'Ubah Timeline' %></h2></div>
+      <form method="post" action="/wo/<%= wo.id %>/timeline" class="card-b vstack">
+        <% if (perms.timelineMode === 'ce_extension') { %>
+          <div class="callout warn flat"><%- icon('alert') %><span>Pekerjaan lewat target. Sisa perpanjangan: <strong><%= maxCeExtensions - wo.ce_extension_count %>x</strong>. Jika setelah batas ini belum selesai, otomatis eskalasi ke GM.</span></div>
+        <% } %>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label>Target selesai baru<input type="datetime-local" name="due_at" required value="<%= toLocalInput(wo.due_at) %>"></label>
-        <label>Alasan / kendala<input name="reason" maxlength="500" required></label>
+        <div><label for="due">Target selesai baru</label><input id="due" type="datetime-local" name="due_at" required value="<%= toLocalInput(wo.due_at) %>"></div>
+        <div><label for="rs">Alasan / kendala</label><input id="rs" name="reason" maxlength="500" required></div>
         <button class="btn warn block">Simpan Timeline</button>
       </form>
     </section>
     <% } else if (wo.status === 'IN_PROGRESS' && perms.timelineReason && ['eng_spv','ace','ce'].indexOf(user.role) >= 0) { %>
-      <p class="alert warn small"><%= perms.timelineReason %></p>
+      <div class="callout warn flat"><%- icon('info') %><span><%= perms.timelineReason %></span></div>
     <% } %>
 
     <% if (perms.complete) { %>
     <section class="card action">
-      <h2>Selesaikan Pekerjaan</h2>
-      <form method="post" action="/wo/<%= wo.id %>/complete" enctype="multipart/form-data">
+      <div class="card-h"><h2><%- icon('wrench') %> Selesaikan Pekerjaan</h2></div>
+      <form method="post" action="/wo/<%= wo.id %>/complete" enctype="multipart/form-data" class="card-b vstack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label>Foto sesudah * <input type="file" name="photos" accept="image/*" multiple <%= wo.photosAfter.length ? '' : 'required' %> data-preview="preview-after" data-max="<%= maxFiles %>"></label>
-        <div id="preview-after" class="thumbs"></div>
-        <label>Catatan penyelesaian<textarea name="note" rows="3" maxlength="2000"></textarea></label>
-        <button class="btn success block" data-confirm="Tandai pekerjaan ini selesai?">Tandai Selesai</button>
+        <div><label for="ap">Foto sesudah *</label><input id="ap" type="file" name="photos" accept="image/*" multiple <%= wo.photosAfter.length ? '' : 'required' %> data-preview="preview-after" data-max="<%= maxFiles %>">
+          <div id="preview-after" class="thumbs"></div></div>
+        <div><label for="cn">Catatan penyelesaian</label><textarea id="cn" name="note" rows="3" maxlength="2000"></textarea></div>
+        <% var selfValidates = ['eng_spv','ace','ce','gm'].indexOf(user.role) >= 0; %>
+        <% if (!selfValidates) { %><span class="hint">Setelah ditandai selesai, hasil pekerjaan divalidasi oleh Eng SPV / ACE / CE.</span><% } %>
+        <button class="btn ok block" data-confirm="Tandai pekerjaan ini selesai?"><%= selfValidates ? 'Tandai Selesai' : 'Tandai Selesai & Kirim untuk Validasi' %></button>
       </form>
+    </section>
+    <% } %>
+
+    <% if (perms.validate) { %>
+    <section class="card action">
+      <div class="card-h"><h2><%- icon('check') %> Validasi Hasil Pekerjaan</h2></div>
+      <div class="card-b vstack">
+        <p class="hint">Dikerjakan oleh <%= techNames || '-' %>, selesai <%= fmt(wo.work_done_at) %>. Periksa foto sesudah dan catatan sebelum memvalidasi.</p>
+        <form method="post" action="/wo/<%= wo.id %>/validate" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="decision" value="approve">
+          <div><label for="vn">Catatan (opsional)</label><input id="vn" name="note" maxlength="500"></div>
+          <button class="btn ok block">Validasi — Selesai</button>
+        </form>
+        <form method="post" action="/wo/<%= wo.id %>/validate" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="decision" value="reject">
+          <div><label for="vr">Alasan dikembalikan</label><input id="vr" name="note" maxlength="500" required></div>
+          <button class="btn danger-outline block" data-confirm="Kembalikan pekerjaan ke teknisi?">Kembalikan ke Teknisi</button>
+        </form>
+      </div>
     </section>
     <% } %>
 
     <% if (perms.cancel) { %>
     <section class="card action">
-      <form method="post" action="/wo/<%= wo.id %>/cancel">
+      <form method="post" action="/wo/<%= wo.id %>/cancel" class="card-b vstack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label>Alasan pembatalan<input name="reason" maxlength="500"></label>
-        <button class="btn danger outline block" data-confirm="Batalkan work order ini?">Batalkan Work Order</button>
+        <div><label for="cr">Alasan pembatalan</label><input id="cr" name="reason" maxlength="500"></div>
+        <button class="btn danger-outline block" data-confirm="Batalkan work order ini?"><%- icon('xcircle') %> Batalkan Work Order</button>
       </form>
     </section>
     <% } %>
-  </aside>
+  </div>
 </div>
-
-<section class="card">
-  <h2>Foto Sebelum</h2>
-  <div class="gallery">
-    <% if (!wo.photosBefore.length) { %><p class="muted">Tidak ada foto</p><% } %>
-    <% wo.photosBefore.forEach(function (p) { %><a href="/photos/<%= p.id %>" target="_blank" rel="noopener"><img src="/photos/<%= p.id %>" alt="Foto sebelum" loading="lazy"></a><% }) %>
-  </div>
-  <h2>Foto Sesudah</h2>
-  <div class="gallery">
-    <% if (!wo.photosAfter.length) { %><p class="muted">Belum ada foto</p><% } %>
-    <% wo.photosAfter.forEach(function (p) { %><a href="/photos/<%= p.id %>" target="_blank" rel="noopener"><img src="/photos/<%= p.id %>" alt="Foto sesudah" loading="lazy"></a><% }) %>
-  </div>
-</section>
-
-<section class="card">
-  <h2>Riwayat</h2>
-  <ol class="timeline">
-    <% wo.history.forEach(function (h) { %>
-      <li class="h-<%= h.action %>">
-        <div class="t-head"><strong><%= h.user_name || 'Sistem' %></strong> <span class="muted small"><%= fmt(h.created_at) %></span></div>
-        <div><%= h.detail %></div>
-        <% if (h.new_due_at) { %><div class="small muted">Target: <%= h.old_due_at ? fmt(h.old_due_at) + ' → ' : '' %><%= fmt(h.new_due_at) %></div><% } %>
-      </li>
-    <% }) %>
-  </ol>
-</section>
 <%- include('../partials/footer') %>

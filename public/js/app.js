@@ -1,25 +1,55 @@
 'use strict';
 document.addEventListener('DOMContentLoaded', function () {
-  // Mobile menu
-  document.querySelectorAll('[data-toggle="nav"]').forEach(function (b) {
-    b.addEventListener('click', function () { document.getElementById('nav').classList.toggle('open'); });
-  });
+  var root = document.documentElement;
 
-  // Confirm dialogs
+  // ---- Tema Light / Dark (disimpan di browser, seperti L&B)
+  function syncTheme() {
+    var dark = root.classList.contains('dark');
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+      b.setAttribute('aria-checked', String((b.getAttribute('data-theme-set') === 'dark') === dark));
+    });
+  }
+  function setTheme(t) {
+    root.classList.toggle('dark', t === 'dark');
+    try { localStorage.setItem('wo-theme', t); } catch (e) { /* ignore */ }
+    syncTheme();
+  }
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(root.classList.contains('dark') ? 'light' : 'dark'); });
+  });
+  syncTheme();
+
+  // ---- Drawer navigasi (mobile / tablet)
+  var sidebar = document.getElementById('sidebar');
+  var backdrop = document.querySelector('.backdrop');
+  function nav(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', open);
+    if (backdrop) backdrop.classList.toggle('hidden', !open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+  document.querySelectorAll('[data-nav-open]').forEach(function (b) { b.addEventListener('click', function () { nav(true); }); });
+  document.querySelectorAll('[data-nav-close]').forEach(function (b) { b.addEventListener('click', function () { nav(false); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') nav(false); });
+
+  // ---- Konfirmasi
   document.querySelectorAll('[data-confirm]').forEach(function (el) {
     el.addEventListener('click', function (e) {
       if (!window.confirm(el.getAttribute('data-confirm'))) e.preventDefault();
     });
   });
 
-  // Prevent double submit
-  document.querySelectorAll('form').forEach(function (f) {
+  // ---- Cegah kirim ganda
+  document.querySelectorAll('form[method=post]').forEach(function (f) {
     f.addEventListener('submit', function () {
       setTimeout(function () { f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); }, 0);
     });
   });
 
-  // Image previews + max file count
+  // ---- Pratinjau foto + batas jumlah
   document.querySelectorAll('input[type=file][data-preview]').forEach(function (input) {
     input.addEventListener('change', function () {
       var box = document.getElementById(input.getAttribute('data-preview'));

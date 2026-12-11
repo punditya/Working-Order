@@ -1,14 +1,24 @@
 <%- include('partials/header') %>
-<div class="login-box card">
-  <h1><span class="logo">WO</span> <%= appName %></h1>
-  <p class="muted">Silakan masuk untuk melanjutkan</p>
-  <% if (error) { %><div class="alert error"><%= error %></div><% } %>
-  <form method="post" action="/login">
+<div class="login">
+  <form class="box" method="post" action="/login">
+    <div class="logos">
+      <img src="/static/logos/alana-480.png" srcset="/static/logos/alana-240.png 240w, /static/logos/alana-480.png 480w" sizes="150px" alt="The Alana Yogyakarta">
+      <span class="sep" aria-hidden="true"></span>
+      <img src="/static/logos/royal-alana-480.png" srcset="/static/logos/royal-alana-240.png 240w, /static/logos/royal-alana-480.png 480w" sizes="150px" alt="The Royal Alana Yogyakarta">
+    </div>
+    <div class="title"><span class="wordmark"><%= appName %><span class="accent">Engineering</span></span></div>
+    <p class="lead">Masuk dengan username dan password Anda untuk membuat dan memantau work order.</p>
+    <% if (error) { %><div class="callout bad"><%- icon('alert') %><span><%= error %></span></div><% } %>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="next" value="<%= next %>">
-    <label>Username<input name="username" required autofocus autocomplete="username"></label>
-    <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-    <button class="btn primary block">Masuk</button>
+    <div class="field"><label for="u">Username</label><input id="u" name="username" required autofocus autocomplete="username"></div>
+    <div class="field"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"></div>
+    <button class="btn block mt-lg">Masuk</button>
+    <p class="hint center mt">Lupa password? Minta admin me-reset password Anda.</p>
+    <div class="theme-seg" role="radiogroup" aria-label="Tema tampilan">
+      <button type="button" role="radio" data-theme-set="light" aria-checked="true"><%- icon('sun', 'sm') %> Light</button>
+      <button type="button" role="radio" data-theme-set="dark" aria-checked="false"><%- icon('moon', 'sm') %> Dark</button>
+    </div>
   </form>
 </div>
 <%- include('partials/footer') %>

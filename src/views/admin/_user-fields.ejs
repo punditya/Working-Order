@@ -1,20 +1,12 @@
-<div class="grid2">
-  <label>Username *<input name="username" required pattern="[A-Za-z0-9._\-]{3,40}" value="<%= u.username || '' %>"></label>
-  <label>Nama lengkap *<input name="full_name" required value="<%= u.full_name || '' %>"></label>
-  <label>Role *
-    <select name="role" required>
-      <% Object.keys(ROLES).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLES[r] %></option><% }) %>
-    </select>
-  </label>
-  <label>Departemen
-    <select name="department_id">
-      <option value="">-</option>
-      <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= u.department_id === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
-    </select>
-  </label>
-  <label>No. WhatsApp<input name="phone" value="<%= u.phone || '' %>" placeholder="081234567890"></label>
-  <label>Password <%= u.id ? '(kosongkan jika tidak diubah)' : '*' %><input type="password" name="password" minlength="6" <%= u.id ? '' : 'required' %> autocomplete="new-password"></label>
-  <label>Status
-    <select name="active"><option value="1" <%= u.active !== 0 ? 'selected' : '' %>>Aktif</option><option value="0" <%= u.active === 0 ? 'selected' : '' %>>Nonaktif</option></select>
-  </label>
+<div class="form-grid">
+  <div><label>Username *</label><input name="username" required pattern="[A-Za-z0-9._\-]{3,40}" value="<%= u.username || '' %>"></div>
+  <div><label>Nama lengkap *</label><input name="full_name" required value="<%= u.full_name || '' %>"></div>
+  <div><label>Role *</label>
+    <select name="role" required><% Object.keys(ROLES).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLES[r] %></option><% }) %></select></div>
+  <div><label>Departemen</label>
+    <select name="department_id"><option value="">-</option><% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= u.department_id === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %></select></div>
+  <div><label>No. WhatsApp</label><input name="phone" value="<%= u.phone || '' %>" placeholder="081234567890"></div>
+  <div><label>Status</label>
+    <select name="active"><option value="1" <%= u.active !== 0 ? 'selected' : '' %>>Aktif</option><option value="0" <%= u.active === 0 ? 'selected' : '' %>>Nonaktif</option></select></div>
+  <div class="full"><label>Password <%= u.id ? '(kosongkan jika tidak diubah)' : '*' %></label><input type="password" name="password" minlength="6" <%= u.id ? '' : 'required' %> autocomplete="new-password"></div>
 </div>

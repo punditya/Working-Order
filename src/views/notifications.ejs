@@ -1,14 +1,14 @@
 <%- include('partials/header') %>
-<div class="row-between">
-  <h1>Notifikasi</h1>
-  <form method="post" action="/notifications/read-all"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn">Tandai semua dibaca</button></form>
+<div class="page-h">
+  <div><h1>Notifikasi</h1><p>Pemberitahuan yang sama juga dikirim ke WhatsApp Anda.</p></div>
+  <form method="post" action="/notifications/read-all"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('check') %> Tandai semua dibaca</button></form>
 </div>
-<div class="card list">
-  <% if (!items.length) { %><p class="muted center">Belum ada notifikasi</p><% } %>
+<div class="card">
+  <% if (!items.length) { %><div class="card-b center muted">Belum ada notifikasi.</div><% } %>
+  <ul class="list">
   <% items.forEach(function (n) { %>
-    <a class="notif-item <%= n.is_read ? '' : 'unread' %>" href="/notifications/<%= n.id %>">
-      <div><%= n.message %></div><small class="muted"><%= fmt(n.created_at) %></small>
-    </a>
+    <li class="<%= n.is_read ? '' : 'unread' %>"><a href="/notifications/<%= n.id %>"><span class="unread-dot"></span><div><b><%= n.message %></b><small><%= fmt(n.created_at) %></small></div></a></li>
   <% }) %>
+  </ul>
 </div>
 <%- include('partials/footer') %>

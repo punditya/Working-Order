@@ -6,7 +6,8 @@
 const config = require('../config');
 const db = require('../db');
 const notify = require('./notify');
-const { STATUS, DISPATCH_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES, PRIORITY } = require('../constants');
+const notifications = require('../notifications');
+const { STATUS, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES, PRIORITY } = require('../constants');
 const { nowIso, fmt, todayLocal, durationLabel } = require('../time');
 
 class WoError extends Error {
@@ -21,13 +22,15 @@ function getById(id) {
   return conn().prepare(
     `SELECT wo.*, d.name AS department_name, d.code AS department_code,
             r.full_name AS requester_name, r.phone AS requester_phone,
-            h.full_name AS hod_name, a.full_name AS assigned_by_name, c.full_name AS completed_by_name
+            h.full_name AS hod_name, a.full_name AS assigned_by_name, c.full_name AS completed_by_name,
+            v.full_name AS validated_by_name
        FROM work_orders wo
        JOIN departments d ON d.id = wo.department_id
        JOIN users r ON r.id = wo.requester_id
        LEFT JOIN users h ON h.id = wo.hod_id
        LEFT JOIN users a ON a.id = wo.assigned_by
        LEFT JOIN users c ON c.id = wo.completed_by
+       LEFT JOIN users v ON v.id = wo.validated_by
       WHERE wo.id = ?`
   ).get(id);
 }
@@ -206,6 +209,7 @@ function permissions(user, wo) {
     timelineMode: tl.mode,
     timelineReason: tl.reason,
     complete: canComplete(user, wo),
+    validate: canValidate(user, wo),
     cancel: canCancel(user, wo),
   };
 }
@@ -274,8 +278,10 @@ function create(user, data, files = []) {
   const wo = getById(id);
   if (selfApprove) {
     notify.send(dispatchers(), wo, `WO baru dari ${wo.department_name} menunggu assign teknisi (butuh selesai ${fmt(requiredBy, false)})`);
+    notifications.emit('WO_APPROVED', { woId: id, actorId: user.id });
   } else {
     notify.send(approvers, wo, `WO baru dari ${user.full_name} menunggu approval Anda`, { excludeUserId: user.id });
+    notifications.emit('WO_SUBMITTED', { woId: id, actorId: user.id });
   }
   return wo;
 }
@@ -285,13 +291,15 @@ function approve(user, woId, note) {
   if (!wo) throw new WoError('Work order tidak ditemukan', 404);
   if (!canApprove(user, wo)) throw new WoError('Anda tidak berwenang meng-approve work order ini', 403);
   const now = nowIso();
-  conn().prepare(
+  const changed = conn().prepare(
     `UPDATE work_orders SET status=?, hod_id=?, hod_action_at=?, hod_note=?, updated_at=? WHERE id=? AND status=?`
-  ).run(STATUS.PENDING_ASSIGNMENT, user.id, now, note || null, now, woId, STATUS.PENDING_HOD);
+  ).run(STATUS.PENDING_ASSIGNMENT, user.id, now, note || null, now, woId, STATUS.PENDING_HOD).changes;
+  if (!changed) throw new WoError('Work order sudah diproses', 409);
   addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : 'Disetujui HOD');
   const fresh = getById(woId);
   notify.send(usersOf([wo.requester_id]), fresh, `Disetujui oleh ${user.full_name}, diteruskan ke Engineering`);
   notify.send(dispatchers(), fresh, `WO baru dari ${fresh.department_name} menunggu assign teknisi (butuh selesai ${fmt(fresh.required_by, false)})`);
+  notifications.emit('WO_APPROVED', { woId, actorId: user.id });
   return fresh;
 }
 
@@ -301,12 +309,14 @@ function reject(user, woId, note) {
   if (!canApprove(user, wo)) throw new WoError('Anda tidak berwenang menolak work order ini', 403);
   if (!note || !String(note).trim()) throw new WoError('Alasan penolakan wajib diisi');
   const now = nowIso();
-  conn().prepare(
+  const changed = conn().prepare(
     `UPDATE work_orders SET status=?, hod_id=?, hod_action_at=?, hod_note=?, updated_at=? WHERE id=? AND status=?`
-  ).run(STATUS.REJECTED, user.id, now, note, now, woId, STATUS.PENDING_HOD);
+  ).run(STATUS.REJECTED, user.id, now, note, now, woId, STATUS.PENDING_HOD).changes;
+  if (!changed) throw new WoError('Work order sudah diproses', 409);
   addHistory(woId, user.id, 'HOD_REJECTED', `Ditolak: ${note}`);
   const fresh = getById(woId);
   notify.send(usersOf([wo.requester_id]), fresh, `Ditolak oleh ${user.full_name}. Alasan: ${note}`);
+  notifications.emit('WO_REJECTED', { woId, actorId: user.id, reason: note });
   return fresh;
 }
 
@@ -321,10 +331,11 @@ function technicians() {
 }
 
 /**
- * Assign (or re-assign) technicians. On first assignment, `estimateHours` sets
- * due_at = now + estimate. On re-assignment the timeline is left unchanged.
+ * Assign (or re-assign) technicians. On first assignment the deadline is
+ * estimated start + estimate; the estimated start defaults to now.
+ * On re-assignment the timeline is left unchanged.
  */
-function assign(user, woId, technicianIds, estimateHours, note) {
+function assign(user, woId, technicianIds, estimateHours, note, estStartIso) {
   const wo = getById(woId);
   if (!wo) throw new WoError('Work order tidak ditemukan', 404);
   if (!canAssign(user, wo)) throw new WoError('Anda tidak berwenang assign work order ini', 403);
@@ -336,38 +347,52 @@ function assign(user, woId, technicianIds, estimateHours, note) {
   const first = wo.status === STATUS.PENDING_ASSIGNMENT;
   const est = Number(estimateHours);
   if (first && !(est > 0 && est <= 24 * 365)) throw new WoError('Estimasi pengerjaan wajib diisi (> 0)');
-  const before = assignees(woId);
   const now = nowIso();
+  let start = now;
+  if (first && estStartIso) {
+    if (isNaN(new Date(estStartIso))) throw new WoError('Estimasi mulai tidak valid');
+    const ms = new Date(estStartIso).getTime();
+    if (ms < Date.now() - 3600000) throw new WoError('Estimasi mulai tidak boleh lebih dari 1 jam yang lalu');
+    if (ms > Date.now() + 90 * 86400000) throw new WoError('Estimasi mulai maksimal 90 hari ke depan');
+    start = new Date(ms).toISOString();
+  }
+  const before = assignees(woId);
 
-  conn().transaction(() => {
-    conn().prepare('DELETE FROM wo_assignees WHERE wo_id = ?').run(woId);
-    const ins = conn().prepare('INSERT INTO wo_assignees (wo_id, user_id) VALUES (?,?)');
-    for (const i of ids) ins.run(woId, i);
+  const applied = conn().transaction(() => {
     if (first) {
-      const due = new Date(Date.now() + est * 3600000).toISOString();
-      conn().prepare(
-        `UPDATE work_orders SET status=?, assigned_by=?, assigned_at=?, estimate_hours=?, due_at=?, updated_at=? WHERE id=?`
-      ).run(STATUS.IN_PROGRESS, user.id, now, est, due, now, woId);
+      const due = new Date(new Date(start).getTime() + est * 3600000).toISOString();
+      const ok = conn().prepare(
+        `UPDATE work_orders SET status=?, assigned_by=?, assigned_at=?, est_start_at=?, estimate_hours=?, due_at=?, original_due_at=?,
+                deadline_version = deadline_version + 1, updated_at=? WHERE id=? AND status=?`
+      ).run(STATUS.IN_PROGRESS, user.id, now, start, est, due, due, now, woId, STATUS.PENDING_ASSIGNMENT).changes;
+      if (!ok) return false;
     } else {
       conn().prepare('UPDATE work_orders SET updated_at=? WHERE id=?').run(now, woId);
     }
+    conn().prepare('DELETE FROM wo_assignees WHERE wo_id = ?').run(woId);
+    const ins = conn().prepare('INSERT INTO wo_assignees (wo_id, user_id) VALUES (?,?)');
+    for (const i of ids) ins.run(woId, i);
+    return true;
   })();
+  if (!applied) throw new WoError('Work order sudah di-assign', 409);
 
   const fresh = getFull(woId);
   const names = fresh.assignees.map((a) => a.full_name).join(', ');
   if (first) {
     addHistory(woId, user.id, 'ASSIGNED',
-      `Ditugaskan ke ${names}. Estimasi ${durationLabel(est)}${note ? '. Catatan: ' + note : ''}`, null, fresh.due_at);
+      `Ditugaskan ke ${names}. Mulai ${fmt(start)}, estimasi ${durationLabel(est)}${note ? '. Catatan: ' + note : ''}`, null, fresh.due_at);
     notify.send(fresh.assignees, fresh, `Anda ditugaskan oleh ${user.full_name}. Target selesai: ${fmt(fresh.due_at)}`);
     notify.send(usersOf([wo.requester_id]), fresh, `Sedang dikerjakan oleh ${names}. Estimasi selesai: ${fmt(fresh.due_at)}`);
     if (wo.unassigned_ce_escalated_at) {
       notify.send(notify.usersByRole(['ce']), fresh, `WO yang dieskalasi sudah di-assign ke ${names}`, { excludeUserId: user.id });
     }
+    notifications.emit('WO_ASSIGNED', { woId, actorId: user.id, userIds: ids, note: note || null });
   } else {
     addHistory(woId, user.id, 'REASSIGNED', `Teknisi diubah menjadi ${names}${note ? '. Catatan: ' + note : ''}`);
     const beforeIds = new Set(before.map((b) => b.id));
     const added = fresh.assignees.filter((a) => !beforeIds.has(a.id));
     notify.send(added, fresh, `Anda ditugaskan oleh ${user.full_name}. Target selesai: ${fmt(fresh.due_at)}`);
+    if (added.length) notifications.emit('WO_ASSIGNED', { woId, actorId: user.id, userIds: added.map((a) => a.id), note: note || null });
   }
   return fresh;
 }
@@ -380,16 +405,20 @@ function updateTimeline(user, woId, newDueIso, reason) {
   if (!newDueIso || isNaN(new Date(newDueIso))) throw new WoError('Tanggal target baru tidak valid');
   if (newDueIso <= nowIso()) throw new WoError('Target baru harus di masa depan');
   if (!reason || !String(reason).trim()) throw new WoError('Alasan perubahan timeline wajib diisi');
+  if (newDueIso === wo.due_at) throw new WoError('Target baru sama dengan target saat ini');
 
   const now = nowIso();
   const isExt = perm.mode === 'ce_extension';
+  const resetOverdue = perm.mode !== 'dispatch' ? 1 : 0;
   conn().prepare(
     `UPDATE work_orders SET due_at=?, updated_at=?,
+            deadline_version = deadline_version + 1,
+            timeline_change_count = timeline_change_count + 1,
             ce_extension_count = ce_extension_count + ?,
             overdue_escalated_at = CASE WHEN ? THEN NULL ELSE overdue_escalated_at END,
             overdue_escalated_to = CASE WHEN ? THEN NULL ELSE overdue_escalated_to END
       WHERE id=?`
-  ).run(newDueIso, now, isExt ? 1 : 0, perm.mode !== 'dispatch' ? 1 : 0, perm.mode !== 'dispatch' ? 1 : 0, woId);
+  ).run(newDueIso, now, isExt ? 1 : 0, resetOverdue, resetOverdue, woId);
 
   const fresh = getFull(woId);
   const label = isExt
@@ -398,30 +427,100 @@ function updateTimeline(user, woId, newDueIso, reason) {
   addHistory(woId, user.id, isExt ? 'CE_EXTENSION' : 'TIMELINE_UPDATED', `${label}. Alasan: ${reason}`, wo.due_at, newDueIso);
   const msg = `${label}: ${fmt(wo.due_at)} → ${fmt(newDueIso)}. Alasan: ${reason}`;
   notify.send([...fresh.assignees, ...usersOf([wo.requester_id]), ...dispatchers()], fresh, msg, { excludeUserId: user.id });
+  notifications.emit('WO_TIMELINE_CHANGED', { woId, actorId: user.id, oldDueAt: wo.due_at, reason, ceExtension: isExt });
   return fresh;
 }
 
+/** Recipients (in-app) for a finished job: requester, HOD, dispatchers, and anyone it was escalated to. */
+function completionRecipients(wo) {
+  const recipients = [...usersOf([wo.requester_id, wo.hod_id]), ...dispatchers()];
+  const esc = new Set(wo.history.map((h) => h.action));
+  if (['ESCALATED_CE', 'OVERDUE_CE', 'ESCALATED_GM', 'OVERDUE_GM'].some((a) => esc.has(a))) recipients.push(...notify.usersByRole(['ce']));
+  if (['ESCALATED_GM', 'OVERDUE_GM'].some((a) => esc.has(a))) recipients.push(...notify.usersByRole(['gm']));
+  return recipients;
+}
+
+/**
+ * Mark the work done. A technician's "done" waits for validation by
+ * Eng SPV / ACE / CE / GM; when one of those roles marks it done, it counts
+ * as validated and the work order is completed at once.
+ */
 function complete(user, woId, note, afterFiles = []) {
   const wo = getFull(woId);
   if (!wo) throw new WoError('Work order tidak ditemukan', 404);
   if (!canComplete(user, wo)) throw new WoError('Anda tidak berwenang menyelesaikan work order ini', 403);
   if (!afterFiles.length && !wo.photosAfter.length) throw new WoError('Lampirkan minimal 1 foto sesudah pekerjaan');
   const now = nowIso();
-  conn().transaction(() => {
-    addPhotos(woId, 'after', afterFiles, user.id);
-    conn().prepare(
-      `UPDATE work_orders SET status=?, completed_at=?, completed_by=?, completion_note=?, updated_at=? WHERE id=?`
-    ).run(STATUS.COMPLETED, now, user.id, note || null, now, woId);
+  const selfValidated = VALIDATOR_ROLES.includes(user.role);
+  const changed = conn().transaction(() => {
+    const n = selfValidated
+      ? conn().prepare(
+        `UPDATE work_orders SET status=?, work_done_at=?, work_done_by=?, completed_at=?, completed_by=?, completion_note=?,
+                validated_at=?, validated_by=?, updated_at=? WHERE id=? AND status=?`
+      ).run(STATUS.COMPLETED, now, user.id, now, user.id, note || null, now, user.id, now, woId, STATUS.IN_PROGRESS).changes
+      : conn().prepare(
+        `UPDATE work_orders SET status=?, work_done_at=?, work_done_by=?, completion_note=?, updated_at=? WHERE id=? AND status=?`
+      ).run(STATUS.WAITING_VALIDATION, now, user.id, note || null, now, woId, STATUS.IN_PROGRESS).changes;
+    if (n) addPhotos(woId, 'after', afterFiles, user.id);
+    return n;
   })();
+  if (!changed) throw new WoError('Status work order sudah berubah', 409);
   const late = wo.due_at && now > wo.due_at;
-  addHistory(woId, user.id, 'COMPLETED', `Selesai${late ? ' (terlambat)' : ''}${note ? '. Catatan: ' + note : ''}`);
   const fresh = getFull(woId);
-  const recipients = [...usersOf([wo.requester_id, wo.hod_id]), ...dispatchers()];
-  // Keep everyone who received an escalation for this WO in the loop.
-  const esc = new Set(wo.history.map((h) => h.action));
-  if (['ESCALATED_CE', 'OVERDUE_CE', 'ESCALATED_GM', 'OVERDUE_GM'].some((a) => esc.has(a))) recipients.push(...notify.usersByRole(['ce']));
-  if (['ESCALATED_GM', 'OVERDUE_GM'].some((a) => esc.has(a))) recipients.push(...notify.usersByRole(['gm']));
-  notify.send(recipients, fresh, `Pekerjaan SELESAI oleh ${user.full_name}${note ? '. Catatan: ' + note : ''}`, { excludeUserId: user.id });
+  if (selfValidated) {
+    addHistory(woId, user.id, 'COMPLETED', `Selesai${late ? ' (terlambat)' : ''}${note ? '. Catatan: ' + note : ''}`);
+    notify.send(completionRecipients(wo), fresh, `Pekerjaan SELESAI oleh ${user.full_name}${note ? '. Catatan: ' + note : ''}`, { excludeUserId: user.id });
+    notifications.emit('WO_COMPLETED', { woId, actorId: user.id });
+  } else {
+    addHistory(woId, user.id, 'WORK_DONE', `Pekerjaan selesai dikerjakan${late ? ' (terlambat)' : ''}, menunggu validasi${note ? '. Catatan: ' + note : ''}`);
+    const validators = wo.assigned_by ? usersOf([wo.assigned_by]) : dispatchers();
+    notify.send([...validators, ...dispatchers()], fresh, `Pekerjaan selesai oleh ${user.full_name} — mohon validasi`, { excludeUserId: user.id });
+    notifications.emit('WO_STATUS_CHANGED', {
+      woId, actorId: user.id, oldStatus: STATUS.IN_PROGRESS, newStatus: STATUS.WAITING_VALIDATION, note: note || null,
+    });
+  }
+  return getFull(woId);
+}
+
+function canValidate(user, wo) {
+  return wo.status === STATUS.WAITING_VALIDATION && VALIDATOR_ROLES.includes(user.role);
+}
+
+/**
+ * Validate a job a technician marked done.
+ * approve: the work order is completed (completed_at = when the work was done).
+ * reject:  it goes back to In Progress; a note is required.
+ */
+function validate(user, woId, approveIt, note) {
+  const wo = getFull(woId);
+  if (!wo) throw new WoError('Work order tidak ditemukan', 404);
+  if (!canValidate(user, wo)) throw new WoError('Anda tidak berwenang memvalidasi work order ini', 403);
+  note = String(note || '').trim();
+  const now = nowIso();
+  if (approveIt) {
+    const n = conn().prepare(
+      `UPDATE work_orders SET status=?, completed_at=work_done_at, completed_by=work_done_by, validated_at=?, validated_by=?, updated_at=?
+        WHERE id=? AND status=?`
+    ).run(STATUS.COMPLETED, now, user.id, now, woId, STATUS.WAITING_VALIDATION).changes;
+    if (!n) throw new WoError('Status work order sudah berubah', 409);
+    const late = wo.due_at && wo.work_done_at > wo.due_at;
+    addHistory(woId, user.id, 'VALIDATED', `Hasil pekerjaan divalidasi — selesai${late ? ' (terlambat)' : ''}${note ? '. Catatan: ' + note : ''}`);
+    const fresh = getFull(woId);
+    notify.send(completionRecipients(wo).concat(fresh.assignees), fresh, `Pekerjaan SELESAI dan divalidasi oleh ${user.full_name}`, { excludeUserId: user.id });
+    notifications.emit('WO_COMPLETED', { woId, actorId: user.id, note: note || null });
+    return fresh;
+  }
+  if (!note) throw new WoError('Catatan wajib diisi bila hasil pekerjaan dikembalikan');
+  const n = conn().prepare(
+    `UPDATE work_orders SET status=?, work_done_at=NULL, work_done_by=NULL, updated_at=? WHERE id=? AND status=?`
+  ).run(STATUS.IN_PROGRESS, now, woId, STATUS.WAITING_VALIDATION).changes;
+  if (!n) throw new WoError('Status work order sudah berubah', 409);
+  addHistory(woId, user.id, 'VALIDATION_REJECTED', `Hasil pekerjaan dikembalikan: ${note}`);
+  const fresh = getFull(woId);
+  notify.send(fresh.assignees, fresh, `Hasil pekerjaan dikembalikan oleh ${user.full_name}: ${note}`, { excludeUserId: user.id });
+  notifications.emit('WO_STATUS_CHANGED', {
+    woId, actorId: user.id, oldStatus: STATUS.WAITING_VALIDATION, newStatus: STATUS.IN_PROGRESS, note,
+  });
   return fresh;
 }
 
@@ -430,23 +529,83 @@ function cancel(user, woId, reason) {
   if (!wo) throw new WoError('Work order tidak ditemukan', 404);
   if (!canCancel(user, wo)) throw new WoError('Work order ini tidak dapat dibatalkan', 403);
   const now = nowIso();
-  conn().prepare(`UPDATE work_orders SET status=?, updated_at=? WHERE id=?`).run(STATUS.CANCELLED, now, woId);
+  const n = conn().prepare(`UPDATE work_orders SET status=?, updated_at=? WHERE id=? AND status=?`)
+    .run(STATUS.CANCELLED, now, woId, wo.status).changes;
+  if (!n) throw new WoError('Status work order sudah berubah', 409);
   addHistory(woId, user.id, 'CANCELLED', reason ? `Dibatalkan: ${reason}` : 'Dibatalkan');
   const fresh = getById(woId);
   const recipients = wo.status === STATUS.PENDING_HOD ? deptApprovers(wo.department_id) : dispatchers();
   notify.send([...recipients, ...usersOf([wo.requester_id])], fresh, `Dibatalkan oleh ${user.full_name}`, { excludeUserId: user.id });
+  notifications.emit('WO_STATUS_CHANGED', {
+    woId, actorId: user.id, oldStatus: wo.status, newStatus: STATUS.CANCELLED, note: reason || null,
+  });
   return fresh;
+}
+
+// ---------------------------------------------------------------- escalation (called by the notification scheduler)
+
+/**
+ * Record an escalation on the work order: marker, history and in-app notices.
+ * The notification module calls this from its scheduler; it sends the
+ * WhatsApp messages itself. Returns false when already recorded.
+ */
+function recordEscalation(kind, woId, info = {}) {
+  const now = nowIso();
+  const c = conn();
+  if (kind === 'UNASSIGNED_CE') {
+    const hrs = info.hours;
+    if (!c.prepare(`UPDATE work_orders SET unassigned_ce_escalated_at=? WHERE id=? AND status=? AND unassigned_ce_escalated_at IS NULL`)
+      .run(now, woId, STATUS.PENDING_ASSIGNMENT).changes) return false;
+    const wo = getById(woId);
+    addHistory(woId, null, 'ESCALATED_CE', `Belum di-assign teknisi dalam ${hrs} jam — eskalasi ke CE`);
+    notify.send(notify.usersByRole(['ce']), wo, `ESKALASI: belum di-assign teknisi lebih dari ${hrs} jam. Mohon segera assign.`);
+    notify.send(dispatchers(), wo, `Pengingat: WO belum di-assign > ${hrs} jam dan sudah dieskalasi ke CE`);
+    return true;
+  }
+  if (kind === 'UNASSIGNED_GM') {
+    if (!c.prepare(`UPDATE work_orders SET unassigned_gm_escalated_at=? WHERE id=? AND status=? AND unassigned_gm_escalated_at IS NULL`)
+      .run(now, woId, STATUS.PENDING_ASSIGNMENT).changes) return false;
+    const wo = getById(woId);
+    addHistory(woId, null, 'ESCALATED_GM', 'Masih belum di-assign setelah eskalasi CE — eskalasi ke GM');
+    notify.send(notify.usersByRole(['gm']), wo, `ESKALASI GM: belum di-assign teknisi > ${info.hours} jam sejak disetujui HOD.`);
+    notify.send(notify.usersByRole(['ce']), wo, 'WO belum di-assign dan sudah dieskalasi ke GM');
+    return true;
+  }
+  if (kind === 'OVERDUE') {
+    const w = getById(woId);
+    if (!w || w.status !== STATUS.IN_PROGRESS || w.due_at > now) return false;
+    const toGm = w.ce_extension_count >= config.escalation.maxCeExtensions;
+    if (!c.prepare(`UPDATE work_orders SET overdue_escalated_at=?, overdue_escalated_to=? WHERE id=? AND overdue_escalated_at IS NULL`)
+      .run(now, toGm ? 'GM' : 'CE', woId).changes) return false;
+    const wo = getFull(woId);
+    if (toGm) {
+      addHistory(woId, null, 'OVERDUE_GM', `Lewat target (${fmt(wo.due_at)}) setelah ${w.ce_extension_count}x perpanjangan CE — eskalasi ke GM`);
+      notify.send(notify.usersByRole(['gm']), wo,
+        `ESKALASI GM: pekerjaan belum selesai setelah ${w.ce_extension_count}x perpanjangan timeline oleh CE. Target terakhir ${fmt(wo.due_at)}.`);
+      notify.send([...notify.usersByRole(['ce']), ...dispatchers(), ...wo.assignees], wo, 'Pekerjaan lewat target dan sudah dieskalasi ke GM');
+    } else {
+      const left = config.escalation.maxCeExtensions - w.ce_extension_count;
+      addHistory(woId, null, 'OVERDUE_CE', `Lewat target (${fmt(wo.due_at)}) — eskalasi ke CE`);
+      notify.send(notify.usersByRole(['ce']), wo,
+        `ESKALASI: lewat target waktu (${fmt(wo.due_at)}). Silakan update timeline bila ada kendala (sisa perpanjangan: ${left}x).`);
+      notify.send([...dispatchers(), ...wo.assignees], wo, `Pekerjaan lewat target (${fmt(wo.due_at)}) dan dieskalasi ke CE`);
+    }
+    return true;
+  }
+  return false;
 }
 
 /** Work orders that need an action from this user (for the dashboard). */
 function needsAction(user) {
   const rows = [];
-  const all = list(user, { limit: 1000 }).filter((w) => [STATUS.PENDING_HOD, STATUS.PENDING_ASSIGNMENT, STATUS.IN_PROGRESS].includes(w.status));
+  const open = [STATUS.PENDING_HOD, STATUS.PENDING_ASSIGNMENT, STATUS.IN_PROGRESS, STATUS.WAITING_VALIDATION];
+  const all = list(user, { limit: 1000 }).filter((w) => open.includes(w.status));
   for (const w of all) {
     w.assignees = assignees(w.id);
     const p = permissions(user, w);
     let why = null;
     if (p.approve) why = 'Butuh approval Anda';
+    else if (p.validate) why = 'Menunggu validasi Anda';
     else if (w.status === STATUS.PENDING_ASSIGNMENT && p.assign) {
       if (user.role === 'gm' && !w.unassigned_gm_escalated_at) continue;
       if (user.role === 'ce' && !w.unassigned_ce_escalated_at) continue;
@@ -463,5 +622,5 @@ function needsAction(user) {
 module.exports = {
   WoError, getById, getFull, list, assignees, photos, history, isOverdue, canView, permissions,
   timelinePermission, deptApprovers, technicians, create, approve, reject, assign, updateTimeline,
-  complete, cancel, needsAction, addHistory, dispatchers,
+  complete, validate, cancel, needsAction, addHistory, dispatchers, recordEscalation, canValidate,
 };

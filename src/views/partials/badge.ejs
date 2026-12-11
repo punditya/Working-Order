@@ -1,1 +1,1 @@
-<span class="badge s-<%= w.status %>"><%= STATUS_LABEL[w.status] %></span><% if (w.status === 'IN_PROGRESS' && w.due_at && w.due_at <= nowIso()) { %> <span class="badge overdue">Lewat target</span><% } %>
+<span class="badge <%= STATUS_BADGE[w.status] %>"><% if (w.status === 'IN_PROGRESS') { %><span class="dot"></span><% } %><%= STATUS_LABEL[w.status] %></span><% if (w.status === 'IN_PROGRESS' && w.due_at && w.due_at <= nowIso()) { %> <span class="badge bad">Lewat target</span><% } %>

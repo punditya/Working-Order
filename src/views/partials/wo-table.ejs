@@ -1,16 +1,16 @@
-<div class="table-wrap">
-<table class="table">
+<div class="tbl-wrap">
+<table>
   <thead><tr><th>No. WO</th><th>Pekerjaan</th><th>Dept</th><th>Status</th><th>Dibutuhkan</th><th>Target / Selesai</th><th>Teknisi</th></tr></thead>
   <tbody>
-  <% if (!items.length) { %><tr><td colspan="7" class="muted center">Tidak ada data</td></tr><% } %>
+  <% if (!items.length) { %><tr><td colspan="7" class="empty"><%= typeof emptyText !== 'undefined' ? emptyText : 'Tidak ada data.' %></td></tr><% } %>
   <% items.forEach(function (w) { %>
     <tr>
-      <td><a href="/wo/<%= w.id %>"><strong><%= w.wo_number %></strong></a><% if (w.why) { %><div class="why"><%= w.why %></div><% } %></td>
-      <td><a href="/wo/<%= w.id %>"><%= w.title %></a><div class="muted small"><%= w.location %></div></td>
-      <td><%= w.department_name %></td>
-      <td><%- include('badge', { w: w }) %></td>
-      <td><%= fmt(w.required_by, false) %></td>
-      <td><%= w.status === 'COMPLETED' ? fmt(w.completed_at) : fmt(w.due_at) %></td>
+      <td class="nowrap"><a class="wo-no" href="/wo/<%= w.id %>"><%= w.wo_number %></a><% if (w.why) { %><span class="why"><%= w.why %></span><% } %></td>
+      <td class="col-title"><a class="title" href="/wo/<%= w.id %>"><%= w.title %></a><span class="sub"><%= w.location %></span></td>
+      <td><span class="dept"><%= w.department_name %></span></td>
+      <td class="nowrap"><%- include('badge', { w: w }) %></td>
+      <td class="nowrap tnum"><%= fmt(w.required_by, false) %></td>
+      <td class="nowrap tnum"><%= w.status === 'COMPLETED' ? fmt(w.completed_at) : fmt(w.due_at) %></td>
       <td><%= w.assignee_names || '-' %></td>
     </tr>
   <% }) %>
