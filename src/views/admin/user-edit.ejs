@@ -1,0 +1,9 @@
+<%- include('../partials/header') %>
+<h1>Edit Pengguna</h1>
+<%- include('_nav') %>
+<form method="post" action="/admin/users/<%= u.id %>" class="card form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <%- include('_user-fields', { u: u }) %>
+  <button class="btn primary">Simpan</button> <a class="btn" href="/admin/users">Batal</a>
+</form>
+<%- include('../partials/footer') %>

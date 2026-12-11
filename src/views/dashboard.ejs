@@ -1,0 +1,19 @@
+<%- include('partials/header') %>
+<h1>Dashboard</h1>
+<div class="stats">
+  <a class="stat pending" href="/wo?status=PENDING"><span><%= counts.Pending %></span>Pending</a>
+  <a class="stat progress" href="/wo?status=IN_PROGRESS"><span><%= counts['On Progress'] %></span>On Progress</a>
+  <a class="stat done" href="/wo?status=COMPLETED"><span><%= counts.Selesai %></span>Selesai</a>
+  <a class="stat overdue" href="/wo?status=OVERDUE"><span><%= counts.overdue %></span>Lewat Target</a>
+</div>
+
+<section class="card">
+  <h2>Perlu Tindakan Anda <span class="pill"><%= actions.length %></span></h2>
+  <%- include('partials/wo-table', { items: actions }) %>
+</section>
+
+<section class="card">
+  <div class="row-between"><h2>Work Order Terbaru</h2><a class="btn primary" href="/wo/new">+ Buat Work Order</a></div>
+  <%- include('partials/wo-table', { items: recent }) %>
+</section>
+<%- include('partials/footer') %>

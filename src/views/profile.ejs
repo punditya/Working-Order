@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<h1>Profil</h1>
+<form method="post" action="/profile" class="card form narrow">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <p><strong><%= user.full_name %></strong> (<%= user.username %>)<br><span class="muted"><%= ROLES[user.role] %><%= user.department_name ? ' · ' + user.department_name : '' %></span></p>
+  <label>Nomor WhatsApp (untuk notifikasi)
+    <input name="phone" value="<%= user.phone || '' %>" placeholder="081234567890">
+  </label>
+  <fieldset>
+    <legend>Ganti password (opsional)</legend>
+    <label>Password lama<input type="password" name="current_password" autocomplete="current-password"></label>
+    <label>Password baru<input type="password" name="new_password" minlength="6" autocomplete="new-password"></label>
+  </fieldset>
+  <button class="btn primary">Simpan</button>
+</form>
+<%- include('partials/footer') %>

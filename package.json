@@ -1,0 +1,39 @@
+{
+  "name": "working-order",
+  "version": "1.0.0",
+  "description": "Sistem Working Order Engineering: approval HOD, assign teknisi, eskalasi CE/GM, notifikasi WhatsApp, laporan PDF/Excel",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/punditya/Working-Order.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/punditya/Working-Order/issues"
+  },
+  "homepage": "https://github.com/punditya/Working-Order#readme",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
+    "sharp": "^0.35.6"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
