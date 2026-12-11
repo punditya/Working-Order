@@ -20,7 +20,7 @@
         <td><b><%= u.full_name %></b><span class="sub"><%= u.username %></span></td>
         <td><%= ROLES[u.role] %></td>
         <td><%= u.department_name || '-' %></td>
-        <td class="tnum"><%= u.phone || '-' %></td>
+        <td class="tnum"><%= u.phone || '-' %><% if (u.phone && u.phone_validated_at) { %> <span class="badge ok">WA ✓</span><% } %></td>
         <td><span class="badge <%= u.active ? 'ok' : '' %>"><%= u.active ? 'Aktif' : 'Nonaktif' %></span></td>
         <td class="num"><a class="btn secondary sm" href="/admin/users/<%= u.id %>">Ubah</a></td>
       </tr>

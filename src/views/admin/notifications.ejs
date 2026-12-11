@@ -1,0 +1,163 @@
+<%- include('../partials/header') %>
+<%- include('_nav') %>
+<%
+  var LOG_BADGE = { PENDING: 'run', SENDING: 'run', SENT: 'ok', DELIVERED: 'ok', FAILED: 'bad', SKIPPED: 'warn', CANCELLED: '' };
+  var LOG_LABEL = { PENDING: 'Antre', SENDING: 'Mengirim', SENT: 'Terkirim', DELIVERED: 'Diterima', FAILED: 'Gagal', SKIPPED: 'Dilewati', CANCELLED: 'Dibatalkan' };
+  var JOB_LABEL = { SCHEDULED: 'Terjadwal', RUNNING: 'Berjalan', DONE: 'Selesai', SKIPPED: 'Dilewati', CANCELLED: 'Dibatalkan', FAILED: 'Gagal' };
+  var JOB_TYPE = { UNASSIGNED_CE: 'Belum ditugaskan → CE', UNASSIGNED_GM: 'Belum ditugaskan → GM', REMINDER: 'Pengingat tenggat', OVERDUE: 'Cek lewat tenggat' };
+  var working = status.session_status === 'WORKING';
+  var c = status.counts || {};
+%>
+<% if (status.mode === 'dry-run') { %>
+  <div class="callout warn"><%- icon('info') %><span><strong>Mode dry-run.</strong> WAHA belum diatur (<code>WAHA_BASE_URL</code> kosong atau <code>NOTIF_DRY_RUN=1</code>). Semua pesan tetap dibuat dan dicatat, tetapi tidak benar-benar dikirim.</span></div>
+<% } else if (!working) { %>
+  <div class="callout bad"><%- icon('alert') %><span><strong>Sesi WhatsApp tidak aktif (<%= status.session_status %>).</strong> Pesan ditahan di antrean dan dikirim otomatis setelah sesi kembali WORKING.<% if (status.session_error) { %> <span class="small"><%= status.session_error %></span><% } %></span></div>
+<% } %>
+
+<div class="kpis">
+  <div class="card kpi"><div class="k"><span class="dot <%= working ? 'ok' : 'bad' %>"></span>Sesi WAHA</div><div class="v"><%= status.mode === 'dry-run' ? 'Dry-run' : status.session_status %></div>
+    <div class="h"><%= status.session %><%= status.waha_host ? ' · ' + status.waha_host : '' %><%= status.me && status.me.pushName ? ' · ' + status.me.pushName : '' %></div></div>
+  <div class="card kpi"><div class="k"><span class="dot ok"></span>Terkirim</div><div class="v"><%= (c.SENT || 0) + (c.DELIVERED || 0) %></div><div class="h"><%= c.DELIVERED || 0 %> diterima di HP</div></div>
+  <div class="card kpi"><div class="k"><span class="dot run"></span>Antre</div><div class="v"><%= (c.PENDING || 0) + (c.SENDING || 0) %></div><div class="h"><%= (status.jobs && status.jobs.SCHEDULED) || 0 %> job terjadwal</div></div>
+  <div class="card kpi"><div class="k"><span class="dot bad"></span>Gagal</div><div class="v"><%= c.FAILED || 0 %></div><div class="h"><%= c.SKIPPED || 0 %> dilewati (nomor kosong/tidak valid)</div></div>
+</div>
+
+<section class="card">
+  <div class="card-h"><h2>Tindakan</h2><span class="hint">Pengirim: nomor resmi hotel di sesi WAHA <code><%= status.session %></code></span></div>
+  <div class="card-b row">
+    <form method="post" action="/admin/notifications/test" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input name="phone" placeholder="0812xxxxxxx" required aria-label="Nomor WA tujuan"><button class="btn"><%- icon('message') %> Kirim pesan tes</button>
+    </form>
+    <form method="post" action="/admin/notifications/retry-failed"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary" data-confirm="Kirim ulang semua pesan gagal? Pesan gagal karena timeout mungkin sebenarnya sudah terkirim."><%- icon('history') %> Kirim ulang yang gagal</button></form>
+    <form method="post" action="/admin/notifications/run"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('clock') %> Jalankan scheduler sekarang</button></form>
+  </div>
+</section>
+
+<nav class="sub-tabs" aria-label="Notifikasi">
+  <a href="/admin/notifications" aria-selected="<%= tab === 'log' %>"><%- icon('message') %> Log pesan</a>
+  <a href="/admin/notifications?tab=jobs" aria-selected="<%= tab === 'jobs' %>"><%- icon('clock') %> Jadwal</a>
+  <a href="/admin/notifications?tab=settings" aria-selected="<%= tab === 'settings' %>"><%- icon('wrench') %> Pengaturan</a>
+</nav>
+
+<% if (tab === 'log') { %>
+<section class="card">
+  <form class="card-b filters" method="get" action="/admin/notifications">
+    <div class="grow"><label for="q">Cari</label><input id="q" name="q" value="<%= filters.q %>" placeholder="Nomor atau isi pesan"></div>
+    <div><label for="st">Status</label><select id="st" name="status"><option value="">Semua</option>
+      <% LOG_STATUS.forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= LOG_LABEL[s] %></option><% }) %></select></div>
+    <div><label for="ty">Jenis</label><select id="ty" name="type"><option value="">Semua</option>
+      <% Object.keys(types).concat(['TEST']).forEach(function (t) { %><option value="<%= t %>" <%= filters.type === t ? 'selected' : '' %>><%= types[t] || 'Tes' %></option><% }) %></select></div>
+    <div><button class="btn secondary"><%- icon('search') %> Tampilkan</button></div>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Waktu</th><th>Jenis / WO</th><th>Penerima</th><th>Pesan</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!logs.rows.length) { %><tr><td colspan="5" class="empty">Belum ada pesan.</td></tr><% } %>
+    <% logs.rows.forEach(function (m) { %>
+      <tr>
+        <td class="nowrap tnum"><%= fmt(m.created_at) %><span class="sub">#<%= m.notification_id %></span></td>
+        <td class="nowrap small"><%= m.notification_type %><% if (m.wo_id) { %><span class="sub"><a href="/wo/<%= m.wo_id %>"><%= m.wo_number || ('WO ' + m.wo_id) %></a></span><% } %></td>
+        <td class="nowrap"><%= m.recipient_name || '-' %><span class="sub tnum"><%= m.recipient_phone || '-' %></span></td>
+        <td class="pre small"><%= m.message_content %></td>
+        <td class="nowrap"><span class="badge <%= LOG_BADGE[m.status] %>"><%= LOG_LABEL[m.status] || m.status %></span>
+          <span class="sub"><%= m.attempt_count %>x percobaan<%= m.sent_at ? ' · ' + fmt(m.sent_at) : '' %></span>
+          <% if (m.status === 'PENDING' && m.next_attempt_at) { %><span class="sub">berikutnya <%= fmt(m.next_attempt_at) %></span><% } %>
+          <% if (m.error_message) { %><span class="sub text-bad"><%= m.error_message %></span><% } %>
+          <% if ((m.status === 'FAILED' || m.status === 'CANCELLED') && m.recipient_phone) { %>
+            <form method="post" action="/admin/notifications/logs/<%= m.notification_id %>/retry"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link-btn small" data-confirm="Kirim ulang pesan ini?">Kirim ulang</button></form>
+          <% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% var pages = Math.ceil(logs.total / logs.per_page); if (pages > 1) { %>
+  <div class="card-b row"><span class="hint">Halaman <%= logs.page %> dari <%= pages %> · <%= logs.total %> pesan</span>
+    <% var qs = 'status=' + encodeURIComponent(filters.status) + '&type=' + encodeURIComponent(filters.type) + '&q=' + encodeURIComponent(filters.q); %>
+    <% if (logs.page > 1) { %><a class="btn secondary" href="/admin/notifications?<%= qs %>&page=<%= logs.page - 1 %>">Sebelumnya</a><% } %>
+    <% if (logs.page < pages) { %><a class="btn secondary" href="/admin/notifications?<%= qs %>&page=<%= logs.page + 1 %>">Berikutnya</a><% } %>
+  </div>
+  <% } %>
+</section>
+<% } %>
+
+<% if (tab === 'jobs') { %>
+<section class="card">
+  <form class="card-b filters" method="get" action="/admin/notifications">
+    <input type="hidden" name="tab" value="jobs">
+    <div><label for="js">Status</label><select id="js" name="status">
+      <% JOB_STATUS.forEach(function (s) { %><option value="<%= s %>" <%= jobStatus === s ? 'selected' : '' %>><%= JOB_LABEL[s] %></option><% }) %></select></div>
+    <div><button class="btn secondary"><%- icon('search') %> Tampilkan</button></div>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Waktu jalan</th><th>Job</th><th>WO</th><th>Versi tenggat</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!jobs.length) { %><tr><td colspan="5" class="empty">Tidak ada job.</td></tr><% } %>
+    <% jobs.forEach(function (j) { %>
+      <tr>
+        <td class="nowrap tnum"><%= fmt(j.run_at) %><% if (j.executed_at) { %><span class="sub">jalan <%= fmt(j.executed_at) %></span><% } %></td>
+        <td class="nowrap"><%= JOB_TYPE[j.job_type] || j.job_type %><% if (j.offset_minutes) { %><span class="sub"><%= j.offset_minutes >= 60 ? (j.offset_minutes / 60) + ' jam' : j.offset_minutes + ' menit' %> sebelum tenggat</span><% } %></td>
+        <td class="nowrap"><a href="/wo/<%= j.wo_id %>"><%= j.wo_number || ('WO ' + j.wo_id) %></a></td>
+        <td class="tnum"><%= j.deadline_version === null ? '-' : 'v' + j.deadline_version %></td>
+        <td class="nowrap"><span class="badge <%= { SCHEDULED: 'run', DONE: 'ok', FAILED: 'bad', SKIPPED: 'warn' }[j.status] || '' %>"><%= JOB_LABEL[j.status] || j.status %></span>
+          <% if (j.result) { %><span class="sub"><%= j.result %></span><% } %>
+          <% if (j.last_error) { %><span class="sub text-bad"><%= j.last_error %></span><% } %>
+          <% if (j.status === 'SCHEDULED') { %><form method="post" action="/admin/notifications/jobs/<%= j.id %>/cancel"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link-btn small" data-confirm="Batalkan job ini?">Batalkan</button></form><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<% } %>
+
+<% if (tab === 'settings') { %>
+<form method="post" action="/admin/notifications/settings" class="card">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="card-h"><h2>Pengaturan notifikasi</h2><span class="hint">Waktu dalam WIB (Asia/Jakarta)</span></div>
+  <div class="card-b lg vstack">
+    <label class="check"><input type="checkbox" name="enabled" value="1" <%= settings.enabled ? 'checked' : '' %>><span>Aktifkan notifikasi WhatsApp<small>Jika dimatikan, pesan baru tetap tercatat tetapi tidak dikirim. Eskalasi di aplikasi tetap berjalan.</small></span></label>
+
+    <div>
+      <label>Jenis notifikasi</label>
+      <div class="checklist">
+        <% Object.keys(types).forEach(function (t) { %>
+          <label class="check"><input type="checkbox" name="type_<%= t %>" value="1" <%= settings.types[t] !== false ? 'checked' : '' %>><span><%= types[t] %></span></label>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div><label for="ro">Pengingat sebelum tenggat (menit)</label><input id="ro" name="reminder_offsets_minutes" value="<%= settings.reminder_offsets_minutes.join(', ') %>"><span class="hint">Contoh: 1440, 60 = 24 jam dan 1 jam sebelumnya</span></div>
+      <div><label for="ue">Eskalasi ke CE bila belum ditugaskan (jam)</label><input id="ue" type="number" min="1" max="720" name="unassigned_escalation_hours" value="<%= settings.unassigned_escalation_hours %>"></div>
+      <div><label for="gh">Eskalasi ke GM setelah eskalasi CE (jam)</label><input id="gh" type="number" min="1" max="720" name="gm_escalation_hours" value="<%= settings.gm_escalation_hours %>"></div>
+      <div><label for="sn">Nama pengirim di footer pesan</label><input id="sn" name="sender_name" maxlength="60" value="<%= settings.sender_name %>" placeholder="<%= appName %>"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="gm_escalation_enabled" value="1" <%= settings.gm_escalation_enabled ? 'checked' : '' %>><span>Kirim WhatsApp eskalasi ke GM<small>Belum ditugaskan setelah eskalasi CE, dan lewat tenggat setelah <%= maxCeExtensions %>x perpanjangan CE. Default nonaktif; eskalasi GM di aplikasi tetap tercatat.</small></span></label>
+
+    <div>
+      <label class="check"><input type="checkbox" name="quiet_enabled" value="1" <%= settings.quiet_hours.enabled ? 'checked' : '' %>><span>Jam tenang<small>Pesan jenis terpilih ditahan selama jam tenang dan dikirim saat jam tenang berakhir. Pengingat yang tenggatnya sudah lewat dibatalkan.</small></span></label>
+      <div class="form-grid">
+        <div><label for="qs">Mulai</label><input id="qs" type="time" name="quiet_start" value="<%= settings.quiet_hours.start %>"></div>
+        <div><label for="qe">Selesai</label><input id="qe" type="time" name="quiet_end" value="<%= settings.quiet_hours.end %>"></div>
+      </div>
+      <div class="checklist">
+        <% Object.keys(types).forEach(function (t) { %>
+          <label class="check"><input type="checkbox" name="quiet_<%= t %>" value="1" <%= settings.quiet_hours.types.indexOf(t) >= 0 ? 'checked' : '' %>><span>Tahan: <%= types[t] %></span></label>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div><label for="rm">Maksimal percobaan kirim</label><input id="rm" type="number" min="1" max="10" name="retry_max_attempts" value="<%= settings.retry.max_attempts %>"></div>
+      <div><label for="rb">Jeda retry (menit)</label><input id="rb" name="retry_backoff_minutes" value="<%= settings.retry.backoff_minutes.join(', ') %>"></div>
+      <div><label for="sp">Jeda antar pesan (ms)</label><input id="sp" type="number" min="0" max="60000" name="send_spacing_ms" value="<%= settings.send_spacing_ms %>"><span class="hint">Mengurangi risiko nomor diblokir WhatsApp</span></div>
+    </div>
+  </div>
+  <div class="card-h dlg-foot"><button class="btn">Simpan pengaturan</button></div>
+</form>
+<% } %>
+<%- include('../partials/footer') %>

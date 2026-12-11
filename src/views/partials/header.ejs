@@ -23,7 +23,7 @@
   var adminNav = user.role === 'admin' ? [
     { href: '/admin/users', label: 'Pengguna', ic: 'users', on: path.indexOf('/admin/users') === 0 },
     { href: '/admin/departments', label: 'Departemen', ic: 'building', on: path.indexOf('/admin/departments') === 0 },
-    { href: '/admin/whatsapp', label: 'WhatsApp & Eskalasi', ic: 'message', on: path.indexOf('/admin/whatsapp') === 0 },
+    { href: '/admin/notifications', label: 'Notifikasi WhatsApp', ic: 'message', on: path.indexOf('/admin/notifications') === 0 },
   ] : [];
   var navLinks = function (items) { return items.map(function (i) {
     return '<a href="' + i.href + '"' + (i.on ? ' aria-current="page"' : '') + '>' + icon(i.ic) + '<span>' + i.label + '</span>' +

@@ -19,20 +19,19 @@ module.exports = {
   trustProxy: env.TRUST_PROXY === '1',
   cookieSecure: env.COOKIE_SECURE === '1',
   escalation: {
-    unassignedHours: num(env.ESCALATION_UNASSIGNED_HOURS, 24),
     maxCeExtensions: num(env.MAX_CE_EXTENSIONS, 2),
-    checkIntervalSec: num(env.ESCALATION_CHECK_INTERVAL_SEC, 60),
   },
-  wa: {
-    provider: (env.WA_PROVIDER || 'console').toLowerCase(),
-    fonnteToken: env.FONNTE_TOKEN || '',
-    wablasBaseUrl: (env.WABLAS_BASE_URL || '').replace(/\/+$/, ''),
-    wablasToken: env.WABLAS_TOKEN || '',
-    metaToken: env.META_WA_TOKEN || '',
-    metaPhoneNumberId: env.META_WA_PHONE_NUMBER_ID || '',
-    metaApiVersion: env.META_WA_API_VERSION || 'v21.0',
-    metaTemplateName: env.META_WA_TEMPLATE_NAME || '',
-    metaTemplateLang: env.META_WA_TEMPLATE_LANG || 'id',
+  notifications: {
+    waha: {
+      baseUrl: (env.WAHA_BASE_URL || '').replace(/\/+$/, ''),
+      apiKey: env.WAHA_API_KEY || '',
+      session: env.WAHA_SESSION || 'default',
+      webhookHmacKey: env.WAHA_WEBHOOK_HMAC_KEY || '',
+      timeoutMs: num(env.WAHA_TIMEOUT_MS, 15000),
+    },
+    /** Dry-run: messages are logged and marked sent, nothing is sent. Forced when WAHA_BASE_URL is empty. */
+    dryRun: env.NOTIF_DRY_RUN === '1' || !env.WAHA_BASE_URL,
+    schedulerIntervalSec: num(env.NOTIF_SCHEDULER_INTERVAL_SEC, 30),
   },
   admin: {
     username: env.ADMIN_USERNAME || 'admin',

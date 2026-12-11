@@ -1,22 +1,28 @@
 'use strict';
-const { test, before } = require('node:test');
+const { test, before, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const { PassThrough } = require('node:stream');
 
-process.env.WA_PROVIDER = 'console';
+process.env.WAHA_BASE_URL = '';
+process.env.NOTIF_DRY_RUN = '1';
 const config = require('../src/config');
 const db = require('../src/db');
 const bcrypt = require('bcryptjs');
 
-let conn, wos, escalation, reports, U = {};
-const origLog = console.log;
+let conn, wos, notif, reports, U = {};
+// Fixed clock: Monday 14 Dec 2026, 10:00 WIB. Only Date is faked; timers stay real.
+let clock = Date.parse('2026-12-14T03:00:00Z');
+const advanceHours = (h) => { clock += h * 3600000; mock.timers.setTime(clock); };
+const run = () => notif.runOnce();
 
 before(() => {
-  console.log = () => {}; // silence console WA provider
+  mock.timers.enable({ apis: ['Date'], now: clock });
+  require('../src/notifications/logger').setSilent(true);
   conn = db.useMemory();
   wos = require('../src/services/workorders');
-  escalation = require('../src/services/escalation');
   reports = require('../src/services/reports');
+  notif = require('../src/services/notificationAdapter').initNotifications({ autoProcess: false, intervalSec: 0 });
+  notif.updateSettings({ send_spacing_ms: 0, quiet_hours: { enabled: false } });
   const dept = (c) => conn.prepare('SELECT id FROM departments WHERE code=?').get(c).id;
   const add = (username, role, code, phone = '081234567890') => {
     const id = conn.prepare('INSERT INTO users (username,password_hash,full_name,role,department_id,phone) VALUES (?,?,?,?,?,?)')
@@ -28,14 +34,14 @@ before(() => {
   add('tech1', 'technician', 'ENG'); add('tech2', 'technician', 'ENG', null); add('gm', 'gm', 'EO');
 });
 
+after(() => mock.timers.reset());
+
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const notifs = (u) => conn.prepare('SELECT message FROM notifications WHERE user_id=?').all(U[u].id).map((r) => r.message);
-const setPast = (id, col, hours) =>
-  conn.prepare(`UPDATE work_orders SET ${col} = ? WHERE id = ?`).run(new Date(Date.now() - hours * 3600000).toISOString(), id);
 
 let woId;
 
-test('staff submits -> pending HOD, HOD notified via app + WA', () => {
+test('staff submits -> pending HOD, HOD notified via app + WA', async () => {
   assert.throws(() => wos.create(U.fo_staff, { title: 'x', description: 'y', location: 'z', required_by: '2000-01-01' }), /masa lalu/);
   const wo = wos.create(U.fo_staff, { title: 'AC bocor', description: 'Menetes', location: 'Kamar 512', priority: 'HIGH', required_by: tomorrow() },
     [{ filename: 'a.jpg', originalname: 'a.jpg' }]);
@@ -44,8 +50,13 @@ test('staff submits -> pending HOD, HOD notified via app + WA', () => {
   assert.match(wo.wo_number, /^WO-\d{6}-0001$/);
   assert.ok(notifs('fo_hod').some((m) => m.includes('menunggu approval')));
   assert.equal(notifs('hk_hod').length, 0);
-  const wa = conn.prepare(`SELECT * FROM wa_messages WHERE user_id=?`).get(U.fo_hod.id);
-  assert.equal(wa.phone, '6281234567890');
+  const wa = conn.prepare(`SELECT * FROM notification_log WHERE recipient_user_id=?`).get(U.fo_hod.id);
+  assert.equal(wa.recipient_phone, '6281234567890');
+  assert.equal(wa.notification_type, 'WO_SUBMITTED');
+  await run();
+  const sent = conn.prepare(`SELECT * FROM notification_log WHERE notification_id=?`).get(wa.notification_id);
+  assert.equal(sent.status, 'SENT', 'dry-run marks as sent');
+  assert.match(sent.waha_message_id, /^dryrun_/);
 });
 
 test('only own HOD can approve; approval forwards to SPV & ACE', () => {
@@ -65,14 +76,18 @@ test('visibility: other department staff cannot see', () => {
   assert.equal(wos.list(U.hk_staff).length, 0);
 });
 
-test('unassigned 24h -> CE, another 24h -> GM', () => {
-  assert.deepEqual(escalation.runOnce(), { unassignedCe: 0, unassignedGm: 0, overdueCe: 0, overdueGm: 0 });
-  setPast(woId, 'hod_action_at', 25);
-  assert.equal(escalation.runOnce().unassignedCe, 1);
-  assert.equal(escalation.runOnce().unassignedCe, 0, 'not escalated twice');
+test('unassigned 24h -> CE, another 24h -> GM', async () => {
+  const hist = (a) => wos.getFull(woId).history.filter((h) => h.action === a).length;
+  assert.equal((await run()).jobs.done, 0);
+  advanceHours(25);
+  await run();
+  assert.equal(hist('ESCALATED_CE'), 1);
+  await run();
+  assert.equal(hist('ESCALATED_CE'), 1, 'not escalated twice');
   assert.ok(notifs('ce').some((m) => m.includes('ESKALASI')));
-  setPast(woId, 'unassigned_ce_escalated_at', 25);
-  assert.equal(escalation.runOnce().unassignedGm, 1);
+  advanceHours(25);
+  await run();
+  assert.equal(hist('ESCALATED_GM'), 1);
   assert.ok(notifs('gm').some((m) => m.includes('ESKALASI GM')));
 });
 
@@ -87,35 +102,38 @@ test('assign: technicians cannot, SPV can, estimate sets due date', () => {
   assert.ok(Math.abs(hrs - 2) < 0.01);
   assert.ok(notifs('tech1').some((m) => m.includes('ditugaskan')));
   assert.ok(notifs('fo_staff').some((m) => m.includes('Sedang dikerjakan')));
-  const skipped = conn.prepare(`SELECT status FROM wa_messages WHERE user_id=? ORDER BY id DESC`).get(U.tech2.id);
-  assert.equal(skipped.status, 'skipped', 'no phone -> skipped, not crashing');
+  const skipped = conn.prepare(`SELECT status, error_message FROM notification_log WHERE recipient_user_id=? ORDER BY notification_id DESC`).get(U.tech2.id);
+  assert.equal(skipped.status, 'SKIPPED', 'no phone -> skipped, not crashing');
+  assert.match(skipped.error_message, /belum diisi/);
 });
 
 test('SPV/ACE can edit timeline before overdue; CE edit then is not counted', () => {
   const due = new Date(Date.now() + 5 * 3600000).toISOString();
   let wo = wos.updateTimeline(U.ace, woId, due, 'Spare part menunggu');
   assert.equal(wo.due_at, due);
-  wo = wos.updateTimeline(U.ce, woId, due, 'koreksi');
+  assert.throws(() => wos.updateTimeline(U.ce, woId, due, 'sama'), /sama dengan/);
+  wo = wos.updateTimeline(U.ce, woId, new Date(Date.now() + 6 * 3600000).toISOString(), 'koreksi');
   assert.equal(wo.ce_extension_count, 0);
   assert.throws(() => wos.updateTimeline(U.tech1, woId, due, 'x'), /Tidak berwenang/);
   assert.throws(() => wos.updateTimeline(U.spv, woId, new Date(Date.now() - 1000).toISOString(), 'x'), /masa depan/);
   assert.throws(() => wos.updateTimeline(U.spv, woId, due, ''), /Alasan/);
 });
 
-test('overdue -> CE; CE extends max 2x; then -> GM', () => {
+test('overdue -> CE; CE extends max 2x; then -> GM', async () => {
   const future = () => new Date(Date.now() + 3600000).toISOString();
+  const hist = (a) => wos.getFull(woId).history.filter((h) => h.action === a).length;
+  const passDue = async () => { advanceHours((new Date(wos.getById(woId).due_at) - Date.now()) / 3600000 + 0.1); await run(); };
   for (let i = 1; i <= config.escalation.maxCeExtensions; i++) {
-    setPast(woId, 'due_at', 1);
-    assert.equal(escalation.runOnce().overdueCe, 1, `overdue #${i} goes to CE`);
+    await passDue();
+    assert.equal(hist('OVERDUE_CE'), i, `overdue #${i} goes to CE`);
     assert.throws(() => wos.updateTimeline(U.spv, woId, future(), 'x'), /oleh CE/);
     const wo = wos.updateTimeline(U.ce, woId, future(), `kendala ${i}`);
     assert.equal(wo.ce_extension_count, i);
     assert.equal(wo.overdue_escalated_at, null);
   }
-  setPast(woId, 'due_at', 1);
-  const r = escalation.runOnce();
-  assert.equal(r.overdueGm, 1);
-  assert.equal(r.overdueCe, 0);
+  await passDue();
+  assert.equal(hist('OVERDUE_GM'), 1);
+  assert.equal(hist('OVERDUE_CE'), config.escalation.maxCeExtensions);
   assert.ok(notifs('gm').some((m) => m.includes('perpanjangan timeline oleh CE')));
   assert.throws(() => wos.updateTimeline(U.ce, woId, future(), 'lagi'), /Batas perpanjangan/);
   const wo = wos.updateTimeline(U.gm, woId, future(), 'GM memberi waktu');
@@ -123,12 +141,23 @@ test('overdue -> CE; CE extends max 2x; then -> GM', () => {
   assert.equal(wos.getById(woId).overdue_escalated_to, null);
 });
 
-test('complete requires after photo; assignee can complete', () => {
+test('complete requires after photo; technician done waits for validation', () => {
   assert.throws(() => wos.complete(U.fo_staff, woId, 'x', [{ filename: 'b.jpg' }]), /tidak berwenang/);
   assert.throws(() => wos.complete(U.tech1, woId, 'beres', []), /foto sesudah/);
-  const wo = wos.complete(U.tech1, woId, 'Ganti kapasitor', [{ filename: 'b.jpg', originalname: 'b.jpg' }]);
-  assert.equal(wo.status, 'COMPLETED');
+  let wo = wos.complete(U.tech1, woId, 'Ganti kapasitor', [{ filename: 'b.jpg', originalname: 'b.jpg' }]);
+  assert.equal(wo.status, 'WAITING_VALIDATION');
+  assert.equal(wo.completed_at, null);
   assert.equal(wo.photosAfter.length, 1);
+  assert.throws(() => wos.validate(U.tech1, woId, true), /tidak berwenang/);
+  assert.throws(() => wos.validate(U.spv, woId, false, ''), /Catatan wajib/);
+  wo = wos.validate(U.spv, woId, false, 'Masih menetes');
+  assert.equal(wo.status, 'IN_PROGRESS');
+  wo = wos.complete(U.tech1, woId, 'Ganti kapasitor & selang', []);
+  assert.equal(wo.status, 'WAITING_VALIDATION');
+  wo = wos.validate(U.spv, woId, true, 'OK');
+  assert.equal(wo.status, 'COMPLETED');
+  assert.equal(wo.completed_at, wo.work_done_at, 'completion time is when the work was done');
+  assert.equal(wo.validated_by, U.spv.id);
   assert.ok(notifs('fo_staff').some((m) => m.includes('SELESAI')));
   assert.ok(notifs('gm').some((m) => m.includes('SELESAI')), 'GM informed since it was escalated');
 });
@@ -165,9 +194,12 @@ test('reports: summary counts and PDF/Excel generation', async () => {
 });
 
 test('phone normalization', () => {
-  const { normalizePhone } = require('../src/services/whatsapp');
+  const { normalizePhone } = notif;
   assert.equal(normalizePhone('0812-3456-7890'), '6281234567890');
   assert.equal(normalizePhone('+62 812 3456 7890'), '6281234567890');
+  assert.equal(normalizePhone('812 3456 7890'), '6281234567890');
+  assert.equal(normalizePhone('021-555-1234'), null, 'landline is not a WhatsApp mobile number');
   assert.equal(normalizePhone('abc'), null);
-  console.log = origLog;
+  assert.equal(normalizePhone('+1 234'), null, 'too short');
+  assert.equal(normalizePhone('+44 7911 123456'), '447911123456');
 });

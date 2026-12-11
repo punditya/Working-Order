@@ -2,7 +2,8 @@
 <%
   var histClass = function (a) {
     if (/ESCALATED|OVERDUE|REJECTED|CANCELLED/.test(a)) return 'bad';
-    if (/COMPLETED|APPROVED/.test(a)) return 'ok';
+    if (/COMPLETED|APPROVED|^VALIDATED/.test(a)) return 'ok';
+    if (/WORK_DONE|VALIDATION_REJECTED/.test(a)) return 'warn';
     if (/EXTENSION|TIMELINE/.test(a)) return 'warn';
     return '';
   };
@@ -36,10 +37,14 @@
           <dt>Approval HOD</dt><dd><%= wo.hod_action_at ? (wo.hod_name || '-') + ' · ' + fmt(wo.hod_action_at) : '-' %><% if (wo.hod_note) { %><span class="hint"> — <%= wo.hod_note %></span><% } %></dd>
           <dt>Teknisi</dt><dd><%= techNames || '-' %></dd>
           <dt>Di-assign</dt><dd><%= wo.assigned_at ? (wo.assigned_by_name || '-') + ' · ' + fmt(wo.assigned_at) : '-' %></dd>
+          <dt>Estimasi mulai</dt><dd class="tnum"><%= fmt(wo.est_start_at || wo.assigned_at) %></dd>
           <dt>Estimasi awal</dt><dd><%= durationLabel(wo.estimate_hours) %></dd>
-          <dt>Target selesai</dt><dd class="tnum <%= wo.isOverdue ? 'text-bad' : '' %>"><%= fmt(wo.due_at) %></dd>
-          <dt>Perpanjangan CE</dt><dd class="tnum"><%= wo.ce_extension_count %> / <%= maxCeExtensions %></dd>
-          <dt>Selesai</dt><dd><%= wo.completed_at ? fmt(wo.completed_at) + ' · ' + (wo.completed_by_name || '') : '-' %></dd>
+          <dt>Target selesai</dt><dd class="tnum <%= wo.isOverdue ? 'text-bad' : '' %>"><%= fmt(wo.due_at) %><% if (wo.original_due_at && wo.original_due_at !== wo.due_at) { %><span class="hint"> (awal <%= fmt(wo.original_due_at) %>)</span><% } %></dd>
+          <dt>Perubahan timeline</dt><dd class="tnum"><%= wo.timeline_change_count || 0 %>x · perpanjangan CE <%= wo.ce_extension_count %> / <%= maxCeExtensions %></dd>
+          <% if (wo.status === 'WAITING_VALIDATION') { %>
+          <dt>Selesai dikerjakan</dt><dd><%= fmt(wo.work_done_at) %> · menunggu validasi</dd>
+          <% } %>
+          <dt>Selesai</dt><dd><%= wo.completed_at ? fmt(wo.completed_at) + ' · ' + (wo.completed_by_name || '') : '-' %><% if (wo.validated_at) { %><span class="hint"> · divalidasi <%= wo.validated_by_name || '' %>, <%= fmt(wo.validated_at) %></span><% } %></dd>
         </dl>
         <h3>Deskripsi</h3>
         <p class="pre"><%= wo.description %></p>
@@ -111,8 +116,10 @@
         <div><label for="ev">Estimasi lama pengerjaan</label>
           <span class="input-group"><input id="ev" type="number" name="estimate_value" min="0.5" step="0.5" required>
           <select name="estimate_unit" aria-label="Satuan"><option value="hours">jam</option><option value="days">hari</option></select></span></div>
+        <div><label for="es">Estimasi mulai (opsional)</label><input id="es" type="datetime-local" name="est_start">
+          <span class="hint">Kosongkan bila mulai sekarang. Target selesai = estimasi mulai + lama pengerjaan.</span></div>
         <% } %>
-        <div><label for="asn">Catatan (opsional)</label><input id="asn" name="note" maxlength="500"></div>
+        <div><label for="asn"><%= wo.status === 'PENDING_ASSIGNMENT' ? 'Instruksi tambahan (opsional)' : 'Catatan (opsional)' %></label><input id="asn" name="note" maxlength="500"></div>
         <button class="btn block">Simpan</button>
       </form>
     </section>
@@ -143,8 +150,31 @@
         <div><label for="ap">Foto sesudah *</label><input id="ap" type="file" name="photos" accept="image/*" multiple <%= wo.photosAfter.length ? '' : 'required' %> data-preview="preview-after" data-max="<%= maxFiles %>">
           <div id="preview-after" class="thumbs"></div></div>
         <div><label for="cn">Catatan penyelesaian</label><textarea id="cn" name="note" rows="3" maxlength="2000"></textarea></div>
-        <button class="btn ok block" data-confirm="Tandai pekerjaan ini selesai?">Tandai Selesai</button>
+        <% var selfValidates = ['eng_spv','ace','ce','gm'].indexOf(user.role) >= 0; %>
+        <% if (!selfValidates) { %><span class="hint">Setelah ditandai selesai, hasil pekerjaan divalidasi oleh Eng SPV / ACE / CE.</span><% } %>
+        <button class="btn ok block" data-confirm="Tandai pekerjaan ini selesai?"><%= selfValidates ? 'Tandai Selesai' : 'Tandai Selesai & Kirim untuk Validasi' %></button>
       </form>
+    </section>
+    <% } %>
+
+    <% if (perms.validate) { %>
+    <section class="card action">
+      <div class="card-h"><h2><%- icon('check') %> Validasi Hasil Pekerjaan</h2></div>
+      <div class="card-b vstack">
+        <p class="hint">Dikerjakan oleh <%= techNames || '-' %>, selesai <%= fmt(wo.work_done_at) %>. Periksa foto sesudah dan catatan sebelum memvalidasi.</p>
+        <form method="post" action="/wo/<%= wo.id %>/validate" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="decision" value="approve">
+          <div><label for="vn">Catatan (opsional)</label><input id="vn" name="note" maxlength="500"></div>
+          <button class="btn ok block">Validasi — Selesai</button>
+        </form>
+        <form method="post" action="/wo/<%= wo.id %>/validate" class="vstack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="decision" value="reject">
+          <div><label for="vr">Alasan dikembalikan</label><input id="vr" name="note" maxlength="500" required></div>
+          <button class="btn danger-outline block" data-confirm="Kembalikan pekerjaan ke teknisi?">Kembalikan ke Teknisi</button>
+        </form>
+      </div>
     </section>
     <% } %>
 

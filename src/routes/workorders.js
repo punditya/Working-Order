@@ -84,7 +84,12 @@ router.post('/wo/:id/assign', requireLogin, action((req, id) => {
   const unit = req.body.estimate_unit === 'days' ? 24 : 1;
   const est = req.body.estimate_value ? Number(req.body.estimate_value) * unit : null;
   const techs = req.body.technicians || [];
-  return wos.assign(req.user, id, techs, est, (req.body.note || '').trim());
+  let start = null;
+  if (req.body.est_start) {
+    start = fromLocalInput(req.body.est_start);
+    if (!start) throw new wos.WoError('Estimasi mulai tidak valid');
+  }
+  return wos.assign(req.user, id, techs, est, (req.body.note || '').trim(), start);
 }, 'Teknisi berhasil di-assign'));
 
 router.post('/wo/:id/timeline', requireLogin, action((req, id) => {
@@ -97,7 +102,10 @@ router.post('/wo/:id/complete', requireLogin, upload.array('photos', MAX_FILES),
   if (!wos.permissions(req.user, wo).complete) throw new wos.WoError('Anda tidak berwenang menyelesaikan work order ini', 403);
   const files = await saveImages(req.files);
   return wos.complete(req.user, id, (req.body.note || '').trim(), files);
-}, 'Work order ditandai selesai'));
+}, 'Pekerjaan ditandai selesai'));
+
+router.post('/wo/:id/validate', requireLogin, action((req, id) =>
+  wos.validate(req.user, id, req.body.decision === 'approve', (req.body.note || '').trim()), 'Validasi disimpan'));
 
 router.get('/photos/:id', requireLogin, (req, res) => {
   const p = db.get().prepare('SELECT * FROM wo_photos WHERE id = ?').get(Number(req.params.id));

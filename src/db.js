@@ -94,20 +94,6 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read);
 
-CREATE TABLE IF NOT EXISTS wa_messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER REFERENCES users(id),
-  phone TEXT,
-  message TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending',
-  attempts INTEGER NOT NULL DEFAULT 0,
-  provider TEXT,
-  last_error TEXT,
-  created_at TEXT NOT NULL,
-  sent_at TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_wa_status ON wa_messages(status);
-
 CREATE TABLE IF NOT EXISTS sessions (
   sid TEXT PRIMARY KEY,
   sess TEXT NOT NULL,
@@ -137,8 +123,36 @@ function open(file) {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  migrate(db);
   seed(db);
   return db;
+}
+
+/** Additive column migrations for databases created by older versions. */
+const MIGRATIONS = {
+  work_orders: {
+    deadline_version: 'INTEGER NOT NULL DEFAULT 0',
+    original_due_at: 'TEXT',
+    timeline_change_count: 'INTEGER NOT NULL DEFAULT 0',
+    est_start_at: 'TEXT',
+    work_done_at: 'TEXT',
+    work_done_by: 'INTEGER REFERENCES users(id)',
+    validated_at: 'TEXT',
+    validated_by: 'INTEGER REFERENCES users(id)',
+  },
+  users: {
+    phone_validated_at: 'TEXT',
+    wa_chat_id: 'TEXT',
+  },
+};
+
+function migrate(db) {
+  for (const [table, cols] of Object.entries(MIGRATIONS)) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+    for (const [col, def] of Object.entries(cols)) {
+      if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  }
 }
 
 function seed(db) {

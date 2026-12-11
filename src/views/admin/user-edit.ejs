@@ -6,4 +6,14 @@
   <div class="card-b lg"><%- include('_user-fields', { u: u }) %></div>
   <div class="card-h dlg-foot"><a class="btn secondary" href="/admin/users">Batal</a><button class="btn">Simpan</button></div>
 </form>
+<section class="card narrow">
+  <div class="card-h"><h2>Nomor WhatsApp</h2></div>
+  <form method="post" action="/admin/users/<%= u.id %>/validate-phone" class="card-b row">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <span class="grow"><%= u.phone || 'Belum diisi' %>
+      <% if (u.phone_validated_at) { %><span class="badge ok">Tervalidasi <%= fmt(u.phone_validated_at) %></span>
+      <% } else if (u.phone) { %><span class="badge warn">Belum dicek</span><% } %></span>
+    <button class="btn secondary" <%= u.phone ? '' : 'disabled' %>><%- icon('message') %> Cek nomor WhatsApp</button>
+  </form>
+</section>
 <%- include('../partials/footer') %>

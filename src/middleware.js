@@ -48,6 +48,7 @@ function verifyCsrf(req, res, next) {
   const expected = req.session.csrf || '';
   const ok = sent.length === expected.length && expected.length > 0 &&
     crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected));
+  if (!ok && req.path.startsWith('/api/')) return res.status(403).json({ error: 'Token CSRF tidak valid' });
   if (!ok) return res.status(403).render('error', { title: 'Sesi kedaluwarsa', message: 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.' });
   next();
 }
