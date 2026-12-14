@@ -85,7 +85,7 @@
   <div>
     <% if (perms.approve) { %>
     <section class="card action">
-      <div class="card-h"><h2><%- icon('check') %> Approval HOD</h2></div>
+      <div class="card-h"><h2><%- icon('check') %> Approval HOD<% if (user.role === 'admin') { %> <span class="hint">(sebagai Admin)</span><% } %></h2></div>
       <div class="card-b vstack">
         <form method="post" action="/wo/<%= wo.id %>/approve" class="vstack">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">

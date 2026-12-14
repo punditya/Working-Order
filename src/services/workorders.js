@@ -151,6 +151,7 @@ function deptApprovers(departmentId) {
 
 function canApprove(user, wo) {
   if (wo.status !== STATUS.PENDING_HOD) return false;
+  if (user.role === 'admin') return true; // admin may act for any department's HOD
   return deptApprovers(wo.department_id).some((u) => u.id === user.id);
 }
 
@@ -295,7 +296,7 @@ function approve(user, woId, note) {
     `UPDATE work_orders SET status=?, hod_id=?, hod_action_at=?, hod_note=?, updated_at=? WHERE id=? AND status=?`
   ).run(STATUS.PENDING_ASSIGNMENT, user.id, now, note || null, now, woId, STATUS.PENDING_HOD).changes;
   if (!changed) throw new WoError('Work order sudah diproses', 409);
-  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : 'Disetujui HOD');
+  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : `Disetujui ${user.role === 'admin' ? 'Admin' : 'HOD'}`);
   const fresh = getById(woId);
   notify.send(usersOf([wo.requester_id]), fresh, `Disetujui oleh ${user.full_name}, diteruskan ke Engineering`);
   notify.send(dispatchers(), fresh, `WO baru dari ${fresh.department_name} menunggu assign teknisi (butuh selesai ${fmt(fresh.required_by, false)})`);

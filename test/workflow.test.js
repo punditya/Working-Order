@@ -168,6 +168,16 @@ test('HOD submission is auto-approved; reject needs reason; cancel', () => {
   const b = wos.create(U.hk_staff, { title: 'Kran', description: 'bocor', location: 'Pantry', required_by: tomorrow() });
   assert.throws(() => wos.reject(U.hk_hod, b.id, ''), /Alasan/);
   assert.equal(wos.reject(U.hk_hod, b.id, 'duplikat').status, 'REJECTED');
+  const admin = conn.prepare(`SELECT * FROM users WHERE role='admin' LIMIT 1`).get();
+  const d = wos.create(U.hk_staff, { title: 'Wastafel', description: 'mampet', location: 'Lobby', required_by: tomorrow() });
+  assert.equal(wos.permissions(admin, d).approve, true, 'admin can approve any department');
+  const ad = wos.approve(admin, d.id);
+  assert.equal(ad.status, 'PENDING_ASSIGNMENT');
+  assert.equal(ad.hod_id, admin.id);
+  assert.ok(conn.prepare(`SELECT 1 FROM wo_history WHERE wo_id=? AND detail='Disetujui Admin'`).get(d.id));
+  assert.equal(wos.permissions(admin, ad).approve, false, 'only while pending HOD');
+  const e = wos.create(U.hk_staff, { title: 'Jendela', description: 'retak', location: 'Lt 2', required_by: tomorrow() });
+  assert.equal(wos.reject(admin, e.id, 'bukan Engineering').status, 'REJECTED');
   const c = wos.create(U.hk_staff, { title: 'Pintu', description: 'macet', location: 'Linen', required_by: tomorrow() });
   assert.throws(() => wos.cancel(U.fo_staff, c.id), /tidak dapat/);
   assert.equal(wos.cancel(U.hk_staff, c.id, 'salah input').status, 'CANCELLED');
@@ -175,12 +185,12 @@ test('HOD submission is auto-approved; reject needs reason; cancel', () => {
 
 test('reports: summary counts and PDF/Excel generation', async () => {
   const { summary } = reports.build(U.gm, {});
-  assert.equal(summary.total, 4);
+  assert.equal(summary.total, 6);
   assert.equal(summary.Selesai, 1);
-  assert.equal(summary.Pending, 1);
-  assert.equal(summary['Ditolak/Batal'], 2);
+  assert.equal(summary.Pending, 2);
+  assert.equal(summary['Ditolak/Batal'], 3);
   const hk = reports.build(U.hk_hod, {});
-  assert.equal(hk.summary.total, 3, 'HOD only sees own dept');
+  assert.equal(hk.summary.total, 5, 'HOD only sees own dept');
 
   const collect = (fn, autoEnd) => new Promise((resolve, reject) => {
     const s = new PassThrough(); const chunks = [];
