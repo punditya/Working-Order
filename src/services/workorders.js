@@ -323,11 +323,12 @@ function reject(user, woId, note) {
 
 function usersOf(ids) { return notify.usersByIds(ids); }
 
+/** Users that can be assigned to a work order: active technicians only (SPV/ACE dispatch, they are not assignees). */
 function technicians() {
   return conn().prepare(
     `SELECT u.*, (SELECT COUNT(*) FROM wo_assignees x JOIN work_orders w ON w.id = x.wo_id
                    WHERE x.user_id = u.id AND w.status = 'IN_PROGRESS') AS active_jobs
-       FROM users u WHERE u.active = 1 AND u.role IN ('technician','eng_spv','ace') ORDER BY u.role DESC, u.full_name`
+       FROM users u WHERE u.active = 1 AND u.role = 'technician' ORDER BY u.full_name`
   ).all();
 }
 

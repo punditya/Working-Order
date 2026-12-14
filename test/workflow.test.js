@@ -95,6 +95,9 @@ test('assign: technicians cannot, SPV can, estimate sets due date', () => {
   assert.throws(() => wos.assign(U.tech1, woId, [U.tech1.id], 2), /tidak berwenang/);
   assert.throws(() => wos.assign(U.spv, woId, [], 2), /minimal 1/);
   assert.throws(() => wos.assign(U.spv, woId, [U.fo_staff.id], 2), /tidak valid/);
+  assert.throws(() => wos.assign(U.spv, woId, [U.ace.id], 2), /tidak valid/, 'ACE is not assignable');
+  assert.throws(() => wos.assign(U.ace, woId, [U.spv.id], 2), /tidak valid/, 'SPV is not assignable');
+  assert.deepEqual(wos.technicians().map((t) => t.role).filter((r) => r !== 'technician'), [], 'only technicians listed');
   assert.throws(() => wos.assign(U.spv, woId, [U.tech1.id], 0), /Estimasi/);
   const wo = wos.assign(U.spv, woId, [U.tech1.id, U.tech2.id], 2);
   assert.equal(wo.status, 'IN_PROGRESS');
