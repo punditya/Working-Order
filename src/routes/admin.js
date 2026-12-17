@@ -31,10 +31,12 @@ function readUserForm(body) {
     department_id: body.department_id ? Number(body.department_id) : null,
     phone: String(body.phone || '').trim() || null,
     active: body.active === '0' ? 0 : 1,
+    email: String(body.email || '').trim().toLowerCase() || null,
   };
   if (!u.username || !u.full_name || !role) throw Object.assign(new Error('Username, nama, dan role wajib diisi'), { status: 400 });
   if (!/^[\w.-]{3,40}$/.test(u.username)) throw Object.assign(new Error('Username 3-40 karakter (huruf, angka, titik, strip, underscore)'), { status: 400 });
   if (role !== 'admin' && !u.department_id) throw Object.assign(new Error('Departemen wajib dipilih'), { status: 400 });
+  if (u.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email)) throw Object.assign(new Error('Format email tidak valid'), { status: 400 });
   if (u.phone && !notifications.normalizePhone(u.phone)) throw Object.assign(new Error('Format nomor WA tidak valid (contoh: 081234567890)'), { status: 400 });
   return u;
 }
@@ -45,10 +47,10 @@ router.post('/admin/users', (req, res) => {
   if (pw.length < 6) throw Object.assign(new Error('Password minimal 6 karakter'), { status: 400 });
   try {
     db.get().prepare(
-      'INSERT INTO users (username, password_hash, full_name, role, department_id, phone, active) VALUES (?,?,?,?,?,?,?)'
-    ).run(u.username, bcrypt.hashSync(pw, 10), u.full_name, u.role, u.department_id, u.phone, u.active);
+      'INSERT INTO users (username, password_hash, full_name, role, department_id, phone, active, email) VALUES (?,?,?,?,?,?,?,?)'
+    ).run(u.username, bcrypt.hashSync(pw, 10), u.full_name, u.role, u.department_id, u.phone, u.active, u.email);
   } catch (e) {
-    if (String(e.message).includes('UNIQUE')) throw Object.assign(new Error('Username sudah dipakai'), { status: 400 });
+    if (String(e.message).includes('UNIQUE')) throw Object.assign(new Error(String(e.message).includes('email') ? 'Email sudah dipakai pengguna lain' : 'Username sudah dipakai'), { status: 400 });
     throw e;
   }
   flash(req, 'success', `Pengguna ${u.username} ditambahkan`);
@@ -71,11 +73,11 @@ router.post('/admin/users/:id', (req, res) => {
   if (!old) return res.redirect('/admin/users');
   try {
     db.get().prepare(
-      'UPDATE users SET username=?, full_name=?, role=?, department_id=?, phone=?, active=? WHERE id=?'
-    ).run(u.username, u.full_name, u.role, u.department_id, u.phone, u.active, id);
+      'UPDATE users SET username=?, full_name=?, role=?, department_id=?, phone=?, active=?, email=? WHERE id=?'
+    ).run(u.username, u.full_name, u.role, u.department_id, u.phone, u.active, u.email, id);
     if (old.phone !== u.phone) db.get().prepare('UPDATE users SET phone_validated_at=NULL, wa_chat_id=NULL WHERE id=?').run(id);
   } catch (e) {
-    if (String(e.message).includes('UNIQUE')) throw Object.assign(new Error('Username sudah dipakai'), { status: 400 });
+    if (String(e.message).includes('UNIQUE')) throw Object.assign(new Error(String(e.message).includes('email') ? 'Email sudah dipakai pengguna lain' : 'Username sudah dipakai'), { status: 400 });
     throw e;
   }
   const pw = String(req.body.password || '');

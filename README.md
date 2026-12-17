@@ -81,6 +81,16 @@ npm run seed:demo
 
 Data (database SQLite & foto) tersimpan di folder `data/` (bisa diubah lewat `DATA_DIR`). Backup folder ini secara berkala.
 
+## Login lewat Alana Accounts (Google)
+
+Bila `ACCOUNTS_ISSUER`, `ACCOUNTS_CLIENT_ID`, `ACCOUNTS_CLIENT_SECRET` diisi, halaman login menampilkan **Lanjutkan dengan Google**: Alana Accounts (`accounts.alanayogya.id`) membuka layar *Pilih akun* Google lalu kembali ke `{APP_BASE_URL}/api/auth/callback/alana`.
+
+- Siapa yang boleh masuk dan role-nya diatur di **Accounts → Manajemen User → Beri akses → Working Order** (role: Staff, HOD, Teknisi, Engineering SPV, ACE, CE, GM, Administrator).
+- User WO dicocokkan lewat **email** (Admin → Pengguna → *Email Google*). Belum ada → dibuat otomatis. Role mengikuti Accounts; departemen ikut Accounts bila kodenya sama (mis. `FO`, `HK`), selain itu tetap seperti di WO.
+- Akses dicek ulang ke Accounts setiap 5 menit; dicabut di Accounts → keluar dari WO.
+- Keluar juga mengakhiri sesi Accounts.
+- Login **username & password** tetap ada di *Cara lain* (mis. akun `admin`).
+
 ## Notifikasi WhatsApp (WAHA)
 
 Pesan dikirim per orang (tidak ke grup) dari satu nomor resmi hotel yang login di sesi WAHA. Nomor penerima diambil dari profil pengguna. Semua waktu memakai WIB (Asia/Jakarta) dan dijadwalkan di server.

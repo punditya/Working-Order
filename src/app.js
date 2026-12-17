@@ -24,7 +24,9 @@ function createApp() {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], scriptSrc: ["'self'"],
-        styleSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+        styleSrc: ["'self'"],
+        // Login / logout lewat Alana Accounts: form diteruskan (redirect) ke alamat Accounts.
+        formAction: ["'self'", ...(config.accounts.issuer ? [config.accounts.issuer] : [])], frameAncestors: ["'none'"],
         upgradeInsecureRequests: config.cookieSecure ? [] : null,
       },
     },
@@ -43,7 +45,7 @@ function createApp() {
     rolling: true,
     cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, maxAge: 7 * 24 * 3600 * 1000 },
   }));
-  app.use(loadUser, csrf, flashLocals);
+  app.use(loadUser, require('./accounts').recheck, csrf, flashLocals);
   app.use((req, res, next) => {
     if (req.is('multipart/form-data')) {
       if (req.method === 'POST' && MULTIPART_ROUTES.some((r) => r.test(req.path))) return next();
