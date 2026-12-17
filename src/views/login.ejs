@@ -75,16 +75,16 @@
             <span class="g-s">Akun terdaftar →</span>
         </a>
         <details class="other"<%= (typeof manualOpen !== 'undefined' && manualOpen) ? ' open' : '' %>>
-          <summary><span>Cara lain:</span><b>Username dan password</b></summary>
+          <summary><span>Cara lain:</span><b>Email/username dan password</b></summary>
           <div class="other-body">
       <% } %>
             <form method="post" action="/login">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="next" value="<%= next %>">
-              <div class="field"><label for="u">Username</label><input id="u" name="username" required<%= alana ? '' : ' autofocus' %> autocomplete="username"></div>
+              <div class="field"><label for="u"><%= alana ? 'Email Google atau username' : 'Username' %></label><input id="u" name="username" required<%= alana ? '' : ' autofocus' %> autocomplete="username"></div>
               <div class="field"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"></div>
               <button class="btn block mt-lg">Masuk</button>
-              <p class="hint center mt">Lupa password? Minta admin me-reset password Anda.</p>
+              <p class="hint center mt">Lupa password? Minta Administrator me-reset password Anda.</p>
             </form>
       <% if (alana) { %>
           </div>
