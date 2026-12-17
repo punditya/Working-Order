@@ -393,7 +393,7 @@ td.pre { white-space: pre-wrap; min-width: 280px; }
 .login-split { padding: 0; flex-direction: column; }
 .login-side { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; padding: 32px 20px 24px; }
 .login-side .box { margin: auto 0; }
-.login-foot { margin-top: 20px; max-width: 34rem; text-align: center; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.login-foot { margin-top: 20px; text-align: center; font-size: 12px; line-height: 1.6; color: var(--subtle); }
 .app-badge { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 20px auto 0; padding: 4px 12px 4px 4px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #3f3f46; background: #f4f4f5; }
 .app-badge > span { display: grid; place-items: center; width: 24px; height: 24px; padding: 2px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px #d4d4d8; }
 .app-badge img { width: 100%; height: 100%; object-fit: contain; }
