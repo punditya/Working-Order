@@ -1,4 +1,4 @@
-/* Tata letak & komponen mengikuti project L&B / Levante SPA; warna brand marun Alana, Light/Dark. */
+/* Tata letak & komponen mengikuti project L&B / Levante SPA; warna brand abu-abu (senada halaman login), Light/Dark. */
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-display: swap; src: url(/static/fonts/pjs-400.woff2) format("woff2"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-display: swap; src: url(/static/fonts/pjs-500.woff2) format("woff2"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-display: swap; src: url(/static/fonts/pjs-600.woff2) format("woff2"); }
@@ -17,13 +17,13 @@
   --ink-2: #334155;
   --muted: #64748b;
   --subtle: #94a3b8;
-  --brand: #7a1f1f;
-  --brand-hover: #5c1a1b;
-  --brand-focus: #7a1f1f;
-  --brand-soft: #fbf3f3;
-  --brand-text: #5c1a1b;
-  --brand-accent: #7a1f1f;
-  --ring: #f3dddd;
+  --brand: #52525b;
+  --brand-hover: #3f3f46;
+  --brand-focus: #52525b;
+  --brand-soft: #f4f4f5;
+  --brand-text: #27272a;
+  --brand-accent: #52525b;
+  --ring: #e4e4e7;
   --login-bg: #f8fafc;
   --overlay: rgb(2 6 23 / .5);
   --ok: #047857;  --ok-bg: #ecfdf5;  --ok-ring: #a7f3d0;
@@ -35,25 +35,25 @@
   color-scheme: light;
 }
 html.dark {
-  --bg: #020617;
-  --surface: #0f172a;
-  --surface-2: #131c2f;
-  --hover: #1e293b;
-  --track: #1e293b;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --divider: #1a2436;
-  --ink: #f1f5f9;
-  --ink-2: #cbd5e1;
-  --muted: #94a3b8;
-  --subtle: #64748b;
-  --brand: #992c2c;
-  --brand-hover: #7a1f1f;
-  --brand-focus: #c46262;
-  --brand-soft: rgb(153 44 44 / .15);
+  --bg: #09090b;
+  --surface: #18181b;
+  --surface-2: #1f1f23;
+  --hover: #27272a;
+  --track: #27272a;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --divider: #222225;
+  --ink: #fafafa;
+  --ink-2: #d4d4d8;
+  --muted: #a1a1aa;
+  --subtle: #71717a;
+  --brand: #71717a;
+  --brand-hover: #52525b;
+  --brand-focus: #a1a1aa;
+  --brand-soft: rgb(161 161 170 / .15);
   --brand-text: #ffffff;
-  --brand-accent: #f3dddd;
-  --ring: rgb(153 44 44 / .35);
+  --brand-accent: #e4e4e7;
+  --ring: rgb(161 161 170 / .35);
   --login-bg: var(--bg);
   --overlay: rgb(2 6 23 / .6);
   --ok: #6ee7b7;  --ok-bg: rgb(16 185 129 / .12);  --ok-ring: rgb(110 231 183 / .25);
@@ -482,11 +482,6 @@ html.dark .other summary b { color: #d4d4d8; }
 .lh-line.m5 { animation-delay: 1.25s; }
 .lh-node.m5 { left: 15.36%; top: 31.50%; animation-delay: 1.05s; } .lh-node.m5 .lh-float { animation-delay: 0.7s; } .lh-node.m5 .lh-ic { background: #be123c; }
 a.g-btn { text-decoration: none; }
-/* Halaman login mode gelap: abu-abu netral (bukan navy) supaya senada dengan aksen abu-abu dan panel kiri. */
-html.dark .login-split {
-  --bg: #09090b; --login-bg: #09090b; --surface: #18181b; --surface-2: #1f1f23; --hover: #27272a; --track: #27272a;
-  --border: #27272a; --border-strong: #3f3f46; --divider: #222225; --ink: #fafafa; --ink-2: #d4d4d8; --muted: #a1a1aa; --subtle: #71717a;
-  --brand: #71717a; --brand-hover: #52525b; --brand-focus: #a1a1aa; --brand-soft: rgb(161 161 170 / .15); --ring: rgb(161 161 170 / .35);
-}
+/* Halaman login mode gelap: tombol Google sedikit lebih gelap dari brand. */
 html.dark .login-split .g-btn { background: #3f3f46; box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
 html.dark .login-split .g-btn:hover { background: #52525b; }
