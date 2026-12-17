@@ -4,22 +4,69 @@ const bcrypt = require('bcryptjs');
 const { rateLimit } = require('express-rate-limit');
 const db = require('../db');
 const { requireLogin, flash } = require('../middleware');
+const accounts = require('../accounts');
 
 const router = express.Router();
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
 const safeNext = (n) => (typeof n === 'string' && /^\/(?![/\\])/.test(n) ? n : '/');
 
+const ERRORS = {
+  AccountsDenied: 'Akun Google ini belum diberi akses ke Working Order. Hubungi Administrator.',
+  OAuthCallbackError: 'Login Google dibatalkan atau gagal. Silakan coba lagi.',
+  AccountsUnavailable: 'Alana Accounts tidak bisa dihubungi saat ini. Coba lagi, atau masuk dengan username & password.',
+};
+const loginView = (req, extra) => ({
+  title: 'Login', next: safeNext(req.query.next || req.body?.next), error: null, errorCode: null,
+  alana: accounts.enabled(), loggedOut: req.query.logout === '1', ...extra,
+});
+
 router.get('/login', (req, res) => {
   if (req.user) return res.redirect('/');
-  res.render('login', { title: 'Login', next: safeNext(req.query.next), error: null });
+  const code = typeof req.query.error === 'string' ? req.query.error : null;
+  res.render('login', loginView(req, { error: code ? (ERRORS[code] || 'Login gagal. Silakan coba lagi.') : null, errorCode: code }));
+});
+
+// "Lanjutkan dengan Google": ke Alana Accounts (layar Pilih akun Google), lalu kembali ke callback di bawah.
+router.post('/login/alana', loginLimiter, async (req, res) => {
+  if (!accounts.enabled()) return res.redirect('/login');
+  try {
+    res.redirect(await accounts.authorizeUrl(req, safeNext(req.body.next)));
+  } catch (e) {
+    console.error('[accounts] login:', e.message);
+    res.redirect('/login?error=AccountsUnavailable');
+  }
+});
+
+router.get('/api/auth/callback/alana', async (req, res, next) => {
+  if (!accounts.enabled()) return res.redirect('/login');
+  let result;
+  try {
+    result = await accounts.finish(req);
+  } catch (e) {
+    console.error('[accounts] callback:', e.message);
+    return res.redirect('/login?error=' + encodeURIComponent(e.code || 'OAuthCallbackError'));
+  }
+  const { claims, next: to } = result;
+  let userId;
+  try {
+    userId = accounts.syncUser({ email: claims.email, name: claims.name, access: claims.access });
+  } catch (e) {
+    return next(e);
+  }
+  req.session.regenerate((err) => {
+    if (err) return next(err);
+    req.session.userId = userId;
+    req.session.accounts = { email: String(claims.email).toLowerCase(), checkedAt: Date.now() };
+    res.redirect(safeNext(to));
+  });
 });
 
 router.post('/login', loginLimiter, (req, res, next) => {
   const { username = '', password = '' } = req.body;
   const u = db.get().prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim());
   if (!u || !u.active || !bcrypt.compareSync(String(password), u.password_hash)) {
-    return res.status(401).render('login', { title: 'Login', next: safeNext(req.body.next), error: 'Username atau password salah' });
+    return res.status(401).render('login', loginView(req, { error: 'Username atau password salah', manualOpen: true }));
   }
   req.session.regenerate((err) => {
     if (err) return next(err);
@@ -29,7 +76,9 @@ router.post('/login', loginLimiter, (req, res, next) => {
 });
 
 router.post('/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/login'));
+  // Masuk lewat Accounts → keluar juga dari Accounts, lalu kembali ke /login?logout=1.
+  const viaAccounts = Boolean(req.session.accounts) && accounts.enabled();
+  req.session.destroy(() => res.redirect(viaAccounts ? accounts.logoutUrl() : '/login?logout=1'));
 });
 
 router.get('/profile', requireLogin, (req, res) => res.render('profile', { title: 'Profil' }));

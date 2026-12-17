@@ -33,6 +33,12 @@ module.exports = {
     dryRun: env.NOTIF_DRY_RUN === '1' || !env.WAHA_BASE_URL,
     schedulerIntervalSec: num(env.NOTIF_SCHEDULER_INTERVAL_SEC, 30),
   },
+  /** Alana Accounts (SSO). Kosong = hanya login username & password. */
+  accounts: {
+    issuer: (env.ACCOUNTS_ISSUER || '').trim().replace(/\/+$/, ''),
+    clientId: (env.ACCOUNTS_CLIENT_ID || '').trim(),
+    clientSecret: (env.ACCOUNTS_CLIENT_SECRET || '').trim(),
+  },
   admin: {
     username: env.ADMIN_USERNAME || 'admin',
     password: env.ADMIN_PASSWORD || 'admin123',

@@ -143,6 +143,7 @@ const MIGRATIONS = {
   users: {
     phone_validated_at: 'TEXT',
     wa_chat_id: 'TEXT',
+    email: 'TEXT', // akun Google di Alana Accounts (login SSO dicocokkan lewat email)
   },
 };
 
@@ -153,6 +154,7 @@ function migrate(db) {
       if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
     }
   }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email COLLATE NOCASE) WHERE email IS NOT NULL');
 }
 
 function seed(db) {

@@ -1,24 +1,104 @@
 <%- include('partials/header') %>
-<div class="login">
-  <form class="box" method="post" action="/login">
-    <div class="logos">
-      <img src="/static/logos/alana-480.png" srcset="/static/logos/alana-240.png 240w, /static/logos/alana-480.png 480w" sizes="150px" alt="The Alana Yogyakarta">
-      <span class="sep" aria-hidden="true"></span>
-      <img src="/static/logos/royal-alana-480.png" srcset="/static/logos/royal-alana-240.png 240w, /static/logos/royal-alana-480.png 480w" sizes="150px" alt="The Royal Alana Yogyakarta">
+<div class="login login-split">
+  <!-- Kiri (layar lebar): logo hotel, judul, animasi modul Working Order. Desain senada LnB / Alana Accounts. -->
+  <aside class="login-hub" aria-label="<%= appName %>">
+    <div class="lh-glow a" aria-hidden="true"></div><div class="lh-glow b" aria-hidden="true"></div><div class="lh-grid" aria-hidden="true"></div>
+    <div class="lh-head">
+      <div class="lh-hotels">
+        <img src="/static/logos/royal-alana-480.png" alt="The Royal Alana Yogyakarta" class="tall">
+        <span class="sep" aria-hidden="true"></span>
+        <img src="/static/logos/alana-480.png" alt="The Alana Yogyakarta">
+      </div>
+      <h1>Perbaikan &amp; maintenance hotel, terpantau dari awal sampai selesai.</h1>
+      <p>Buat work order, approval HOD, assign teknisi, sampai validasi dan laporan Engineering, lengkap dengan notifikasi WhatsApp.</p>
     </div>
-    <div class="title"><span class="wordmark"><%= appName %><span class="accent">Engineering</span></span></div>
-    <p class="lead">Masuk dengan username dan password Anda untuk membuat dan memantau work order.</p>
-    <% if (error) { %><div class="callout bad"><%- icon('alert') %><span><%= error %></span></div><% } %>
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <input type="hidden" name="next" value="<%= next %>">
-    <div class="field"><label for="u">Username</label><input id="u" name="username" required autofocus autocomplete="username"></div>
-    <div class="field"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"></div>
-    <button class="btn block mt-lg">Masuk</button>
-    <p class="hint center mt">Lupa password? Minta admin me-reset password Anda.</p>
-    <div class="theme-seg" role="radiogroup" aria-label="Tema tampilan">
-      <button type="button" role="radio" data-theme-set="light" aria-checked="true"><%- icon('sun', 'sm') %> Light</button>
-      <button type="button" role="radio" data-theme-set="dark" aria-checked="false"><%- icon('moon', 'sm') %> Dark</button>
+    <div class="lh-stage">
+      <div class="lh-hub" role="img" aria-label="Modul <%= appName %>: Buat Work Order, Approval HOD, Assign Teknisi, Pengerjaan, Notifikasi WA, Laporan">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <defs><radialGradient id="lh-dot"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#fb923c" stop-opacity="0"/></radialGradient></defs>
+        <path d="M50 50 Q57.00 31.50 50.00 13.00" pathLength="100" class="lh-line m0"/>
+        <path d="M50 50 Q70.82 46.81 84.64 31.50" pathLength="100" class="lh-line m1"/>
+        <path d="M50 50 Q63.82 65.31 84.64 68.50" pathLength="100" class="lh-line m2"/>
+        <path d="M50 50 Q43.00 68.50 50.00 87.00" pathLength="100" class="lh-line m3"/>
+        <path d="M50 50 Q29.18 53.19 15.36 68.50" pathLength="100" class="lh-line m4"/>
+        <path d="M50 50 Q36.18 34.69 15.36 31.50" pathLength="100" class="lh-line m5"/>
+          <g class="lh-dots">
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q57.00 31.50 50.00 13.00" dur="2.6s" begin="1.60s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="2.6s" begin="1.60s" repeatCount="indefinite"/></circle>
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q70.82 46.81 84.64 31.50" dur="3.1s" begin="1.95s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="3.1s" begin="1.95s" repeatCount="indefinite"/></circle>
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q63.82 65.31 84.64 68.50" dur="3.6s" begin="2.30s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="3.6s" begin="2.30s" repeatCount="indefinite"/></circle>
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q43.00 68.50 50.00 87.00" dur="2.6s" begin="2.65s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="2.6s" begin="2.65s" repeatCount="indefinite"/></circle>
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q29.18 53.19 15.36 68.50" dur="3.1s" begin="3.00s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="3.1s" begin="3.00s" repeatCount="indefinite"/></circle>
+          <circle r="0.9" fill="url(#lh-dot)" opacity="0"><animateMotion path="M50 50 Q36.18 34.69 15.36 31.50" dur="3.6s" begin="3.35s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" dur="3.6s" begin="3.35s" repeatCount="indefinite"/></circle>
+          </g>
+        </svg>
+        <div class="lh-center">
+          <span class="lh-pulse" aria-hidden="true"></span><span class="lh-pulse late" aria-hidden="true"></span>
+          <div class="lh-core">
+            <span class="lh-core-ic"><%- icon('wrench') %></span>
+            <b><%= appName %></b>
+            <small>Central hub</small>
+            <span class="lh-live"><span></span>AKTIF</span>
+          </div>
+        </div>
+        <div class="lh-node m0"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('plus') %></span><span class="lh-t"><b>Buat Work Order</b><small>Permintaan perbaikan</small></span></div></div></div>
+        <div class="lh-node m1"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('check') %></span><span class="lh-t"><b>Approval HOD</b><small>Per departemen</small></span></div></div></div>
+        <div class="lh-node m2"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('assign') %></span><span class="lh-t"><b>Assign Teknisi</b><small>Engineering SPV / ACE</small></span></div></div></div>
+        <div class="lh-node m3"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('wrench') %></span><span class="lh-t"><b>Pengerjaan</b><small>Timeline &amp; foto hasil</small></span></div></div></div>
+        <div class="lh-node m4"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('message') %></span><span class="lh-t"><b>Notifikasi WA</b><small>Pengingat &amp; eskalasi</small></span></div></div></div>
+        <div class="lh-node m5"><div class="lh-float"><div class="lh-card"><span class="lh-ic"><%- icon('chart') %></span><span class="lh-t"><b>Laporan</b><small>PDF &amp; Excel</small></span></div></div></div>
+      </div>
     </div>
-  </form>
+    <p class="lh-chip"><span><img src="/static/logos/alogo-128.png" alt=""></span>Working Order System V.1.0</p>
+  </aside>
+
+  <section class="login-side" aria-label="Form masuk sistem">
+    <div class="box">
+      <div class="logos">
+        <img src="/static/logos/alana-480.png" srcset="/static/logos/alana-240.png 240w, /static/logos/alana-480.png 480w" sizes="150px" alt="The Alana Yogyakarta">
+        <span class="sep" aria-hidden="true"></span>
+        <img src="/static/logos/royal-alana-480.png" srcset="/static/logos/royal-alana-240.png 240w, /static/logos/royal-alana-480.png 480w" sizes="150px" alt="The Royal Alana Yogyakarta">
+      </div>
+      <span class="app-badge"><span><img src="/static/logos/alogo-128.png" alt=""></span><%= appName %> · Engineering</span>
+      <h2 class="login-title">Selamat datang</h2>
+      <p class="lead"><%= alana ? 'Masuk dengan akun Google kantor Anda untuk membuat dan memantau work order.' : 'Masuk dengan username dan password Anda untuk membuat dan memantau work order.' %></p>
+
+      <% if (loggedOut && !error) { %><div class="callout ok"><%- icon('check') %><span>Anda sudah keluar.</span></div><% } %>
+      <% if (errorCode === 'AccountsDenied') { %>
+        <div class="callout bad" role="alert"><%- icon('alert') %><span><b>Akun Google ini belum terdaftar</b><br><small>Silakan hubungi Administrator untuk mendapatkan akses.</small></span></div>
+      <% } else if (error) { %><div class="callout bad" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+
+      <% if (alana) { %>
+        <form method="post" action="/login/alana">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="next" value="<%= next %>">
+          <button class="g-btn" type="submit">
+            <span class="g-ic"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></span>
+            <span class="g-t">Lanjutkan dengan Google</span>
+            <span class="g-s">Akun terdaftar →</span>
+          </button>
+        </form>
+        <details class="other"<%= (typeof manualOpen !== 'undefined' && manualOpen) ? ' open' : '' %>>
+          <summary><span>Cara lain:</span><b>Username dan password</b></summary>
+          <div class="other-body">
+      <% } %>
+            <form method="post" action="/login">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="next" value="<%= next %>">
+              <div class="field"><label for="u">Username</label><input id="u" name="username" required<%= alana ? '' : ' autofocus' %> autocomplete="username"></div>
+              <div class="field"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"></div>
+              <button class="btn block mt-lg">Masuk</button>
+              <p class="hint center mt">Lupa password? Minta admin me-reset password Anda.</p>
+            </form>
+      <% if (alana) { %>
+          </div>
+        </details>
+      <% } %>
+      <div class="theme-seg" role="radiogroup" aria-label="Tema tampilan">
+        <button type="button" role="radio" data-theme-set="light" aria-checked="true"><%- icon('sun', 'sm') %> Light</button>
+        <button type="button" role="radio" data-theme-set="dark" aria-checked="false"><%- icon('moon', 'sm') %> Dark</button>
+      </div>
+    </div>
+    <footer class="login-foot">© IT Department — The Alana and The Royal Alana Yogyakarta Hotel &amp; Convention Center. All Rights Reserved.</footer>
+  </section>
 </div>
 <%- include('partials/footer') %>
