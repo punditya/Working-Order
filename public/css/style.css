@@ -481,3 +481,12 @@ html.dark .other summary b { color: #d4d4d8; }
 .lh-node.m4 { left: 15.36%; top: 68.50%; animation-delay: 0.90s; } .lh-node.m4 .lh-float { animation-delay: 0.0s; } .lh-node.m4 .lh-ic { background: #15803d; }
 .lh-line.m5 { animation-delay: 1.25s; }
 .lh-node.m5 { left: 15.36%; top: 31.50%; animation-delay: 1.05s; } .lh-node.m5 .lh-float { animation-delay: 0.7s; } .lh-node.m5 .lh-ic { background: #be123c; }
+a.g-btn { text-decoration: none; }
+/* Halaman login mode gelap: abu-abu netral (bukan navy) supaya senada dengan aksen abu-abu dan panel kiri. */
+html.dark .login-split {
+  --bg: #09090b; --login-bg: #09090b; --surface: #18181b; --surface-2: #1f1f23; --hover: #27272a; --track: #27272a;
+  --border: #27272a; --border-strong: #3f3f46; --divider: #222225; --ink: #fafafa; --ink-2: #d4d4d8; --muted: #a1a1aa; --subtle: #71717a;
+  --brand: #71717a; --brand-hover: #52525b; --brand-focus: #a1a1aa; --brand-soft: rgb(161 161 170 / .15); --ring: rgb(161 161 170 / .35);
+}
+html.dark .login-split .g-btn { background: #3f3f46; box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+html.dark .login-split .g-btn:hover { background: #52525b; }

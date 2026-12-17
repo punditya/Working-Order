@@ -28,15 +28,18 @@ router.get('/login', (req, res) => {
 });
 
 // "Lanjutkan dengan Google": ke Alana Accounts (layar Pilih akun Google), lalu kembali ke callback di bawah.
-router.post('/login/alana', loginLimiter, async (req, res) => {
+// GET dari tombol Google di halaman login. POST tetap diterima untuk kompatibilitas.
+const startAlana = async (req, res) => {
   if (!accounts.enabled()) return res.redirect('/login');
   try {
-    res.redirect(await accounts.authorizeUrl(req, safeNext(req.body.next)));
+    res.redirect(await accounts.authorizeUrl(req, safeNext(req.method === 'GET' ? req.query.next : req.body.next)));
   } catch (e) {
     console.error('[accounts] login:', e.message);
     res.redirect('/login?error=AccountsUnavailable');
   }
-});
+};
+router.get('/login/alana', loginLimiter, startAlana);
+router.post('/login/alana', loginLimiter, startAlana);
 
 router.get('/api/auth/callback/alana', async (req, res, next) => {
   if (!accounts.enabled()) return res.redirect('/login');
