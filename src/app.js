@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
@@ -54,8 +55,15 @@ function createApp() {
     verifyCsrf(req, res, next);
   });
 
+  // Versi aset (waktu ubah file terbaru) untuk ?v= di link CSS/JS: setelah update, browser langsung ambil yang baru.
+  function assetVersion() {
+    const pub = path.join(__dirname, '..', 'public');
+    try {
+      return Math.floor(Math.max(...['css/style.css', 'js/app.js', 'js/theme.js'].map((f) => fs.statSync(path.join(pub, f)).mtimeMs))).toString(36);
+    } catch { return String(Date.now()); }
+  }
   Object.assign(app.locals, constants, time, {
-    appName: config.appName, maxCeExtensions: config.escalation.maxCeExtensions, icon,
+    appName: config.appName, assetVersion: assetVersion(), maxCeExtensions: config.escalation.maxCeExtensions, icon,
     STATUS_BADGE: { PENDING_HOD: 'warn', PENDING_ASSIGNMENT: 'warn', IN_PROGRESS: 'run', WAITING_VALIDATION: 'warn', COMPLETED: 'ok', REJECTED: '', CANCELLED: '' },
     initials: (name) => String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?',
   });
