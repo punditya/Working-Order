@@ -157,6 +157,24 @@ async function checkAccess(email) {
 }
 
 /**
+ * Email + password through Accounts (POST /api/v1/login): username = Google email, password = the
+ * Working Order password an Administrator set in Accounts. Only people ticked for WO in Accounts get in.
+ * Returns { access, name } or null (wrong password / no access). Throws if Accounts cannot be reached.
+ */
+async function passwordLogin(email, password) {
+  const res = await fetch(`${config.accounts.issuer}/api/v1/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: basicAuth() },
+    body: JSON.stringify({ email, password }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = await res.json();
+  const ok = body.allowed === true && isAccess(body.access) && body.access.app === config.accounts.clientId && mapRole(body.access);
+  return ok ? { access: body.access, name: body.user && body.user.name } : null;
+}
+
+/**
  * Middleware: for sessions that came from Accounts, re-check access every 5
  * minutes. Removed / disabled in Accounts → signed out here. If Accounts cannot
  * be reached the session continues (retry after 1 minute).
@@ -186,4 +204,4 @@ function logoutUrl() {
   return url.toString();
 }
 
-module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole };
+module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin };

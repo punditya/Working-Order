@@ -65,11 +65,36 @@ router.get('/api/auth/callback/alana', async (req, res, next) => {
   });
 });
 
-router.post('/login', loginLimiter, (req, res, next) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   const { username = '', password = '' } = req.body;
-  const u = db.get().prepare('SELECT * FROM users WHERE username = ?').get(String(username).trim());
+  const name = String(username).trim();
+  // Email (Google) + password khusus WO dari Accounts. Username lokal (tanpa "@") tetap dicek di bawah.
+  if (name.includes('@') && accounts.enabled()) {
+    const email = name.toLowerCase();
+    let r = null;
+    try {
+      r = await accounts.passwordLogin(email, String(password));
+    } catch (e) {
+      console.error('[accounts] login password:', e.message);
+    }
+    if (r) {
+      let userId;
+      try {
+        userId = accounts.syncUser({ email, name: r.name, access: r.access });
+      } catch (e) {
+        return next(e);
+      }
+      return req.session.regenerate((err) => {
+        if (err) return next(err);
+        req.session.userId = userId;
+        req.session.accounts = { email, checkedAt: Date.now() };
+        res.redirect(safeNext(req.body.next));
+      });
+    }
+  }
+  const u = db.get().prepare('SELECT * FROM users WHERE username = ?').get(name);
   if (!u || !u.active || !bcrypt.compareSync(String(password), u.password_hash)) {
-    return res.status(401).render('login', loginView(req, { error: 'Username atau password salah', manualOpen: true }));
+    return res.status(401).render('login', loginView(req, { error: 'Username/email atau password salah', manualOpen: true }));
   }
   req.session.regenerate((err) => {
     if (err) return next(err);

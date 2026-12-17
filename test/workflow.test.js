@@ -177,7 +177,7 @@ test('HOD submission is auto-approved; reject needs reason; cancel', () => {
   const ad = wos.approve(admin, d.id);
   assert.equal(ad.status, 'PENDING_ASSIGNMENT');
   assert.equal(ad.hod_id, admin.id);
-  assert.ok(conn.prepare(`SELECT 1 FROM wo_history WHERE wo_id=? AND detail='Disetujui Admin'`).get(d.id));
+  assert.ok(conn.prepare(`SELECT 1 FROM wo_history WHERE wo_id=? AND detail='Disetujui Administrator'`).get(d.id));
   assert.equal(wos.permissions(admin, ad).approve, false, 'only while pending HOD');
   const e = wos.create(U.hk_staff, { title: 'Jendela', description: 'retak', location: 'Lt 2', required_by: tomorrow() });
   assert.equal(wos.reject(admin, e.id, 'bukan Engineering').status, 'REJECTED');
