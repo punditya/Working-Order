@@ -16,9 +16,17 @@ const ERRORS = {
   OAuthCallbackError: 'Login Google dibatalkan atau gagal. Silakan coba lagi.',
   AccountsUnavailable: 'Alana Accounts tidak bisa dihubungi saat ini. Coba lagi, atau masuk dengan username & password.',
 };
+// Cara masuk terakhir di browser ini (google | password): label "Terakhir dipakai" seperti Alana Accounts.
+const LAST_METHOD_COOKIE = 'wo_last_method';
+const rememberMethod = (res, method) =>
+  res.cookie(LAST_METHOD_COOKIE, method, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 365 * 24 * 60 * 60 * 1000 });
+const lastMethod = (req) => {
+  const m = /(?:^|;\s*)wo_last_method=(google|password)(?:;|$)/.exec(req.headers.cookie || '');
+  return m ? m[1] : null;
+};
 const loginView = (req, extra) => ({
   title: 'Login', next: safeNext(req.query.next || req.body?.next), error: null, errorCode: null,
-  alana: accounts.enabled(), loggedOut: req.query.logout === '1', ...extra,
+  alana: accounts.enabled(), loggedOut: req.query.logout === '1', lastMethod: lastMethod(req), ...extra,
 });
 
 router.get('/login', (req, res) => {
@@ -32,6 +40,7 @@ router.get('/login', (req, res) => {
 const startAlana = async (req, res) => {
   if (!accounts.enabled()) return res.redirect('/login');
   try {
+    rememberMethod(res, 'google');
     res.redirect(await accounts.authorizeUrl(req, safeNext(req.method === 'GET' ? req.query.next : req.body.next)));
   } catch (e) {
     console.error('[accounts] login:', e.message);
@@ -88,6 +97,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         if (err) return next(err);
         req.session.userId = userId;
         req.session.accounts = { email, checkedAt: Date.now() };
+        rememberMethod(res, 'password');
         res.redirect(safeNext(req.body.next));
       });
     }
@@ -99,6 +109,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
   req.session.regenerate((err) => {
     if (err) return next(err);
     req.session.userId = u.id;
+    rememberMethod(res, 'password');
     res.redirect(safeNext(req.body.next));
   });
 });
