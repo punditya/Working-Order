@@ -151,6 +151,7 @@ function deptApprovers(departmentId) {
 
 function canApprove(user, wo) {
   if (wo.status !== STATUS.PENDING_HOD) return false;
+  if (user.role === 'admin') return true; // admin may act for any department's HOD
   return deptApprovers(wo.department_id).some((u) => u.id === user.id);
 }
 
@@ -295,7 +296,7 @@ function approve(user, woId, note) {
     `UPDATE work_orders SET status=?, hod_id=?, hod_action_at=?, hod_note=?, updated_at=? WHERE id=? AND status=?`
   ).run(STATUS.PENDING_ASSIGNMENT, user.id, now, note || null, now, woId, STATUS.PENDING_HOD).changes;
   if (!changed) throw new WoError('Work order sudah diproses', 409);
-  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : 'Disetujui HOD');
+  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : `Disetujui ${user.role === 'admin' ? 'Administrator' : 'HOD'}`);
   const fresh = getById(woId);
   notify.send(usersOf([wo.requester_id]), fresh, `Disetujui oleh ${user.full_name}, diteruskan ke Engineering`);
   notify.send(dispatchers(), fresh, `WO baru dari ${fresh.department_name} menunggu assign teknisi (butuh selesai ${fmt(fresh.required_by, false)})`);
@@ -322,11 +323,12 @@ function reject(user, woId, note) {
 
 function usersOf(ids) { return notify.usersByIds(ids); }
 
+/** Users that can be assigned to a work order: active technicians only (SPV/ACE dispatch, they are not assignees). */
 function technicians() {
   return conn().prepare(
     `SELECT u.*, (SELECT COUNT(*) FROM wo_assignees x JOIN work_orders w ON w.id = x.wo_id
                    WHERE x.user_id = u.id AND w.status = 'IN_PROGRESS') AS active_jobs
-       FROM users u WHERE u.active = 1 AND u.role IN ('technician','eng_spv','ace') ORDER BY u.role DESC, u.full_name`
+       FROM users u WHERE u.active = 1 AND u.role = 'technician' ORDER BY u.full_name`
   ).all();
 }
 

@@ -5,6 +5,7 @@
     <select name="role" required><% Object.keys(ROLES).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLES[r] %></option><% }) %></select></div>
   <div><label>Departemen</label>
     <select name="department_id"><option value="">-</option><% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= u.department_id === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %></select></div>
+  <div><label>Email Google (Alana Accounts)</label><input name="email" type="email" value="<%= u.email || '' %>" placeholder="nama@alanahotels.com"></div>
   <div><label>No. WhatsApp</label><input name="phone" value="<%= u.phone || '' %>" placeholder="081234567890"></div>
   <div><label>Status</label>
     <select name="active"><option value="1" <%= u.active !== 0 ? 'selected' : '' %>>Aktif</option><option value="0" <%= u.active === 0 ? 'selected' : '' %>>Nonaktif</option></select></div>
