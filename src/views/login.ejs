@@ -75,13 +75,13 @@
             <% if (lastMethod !== 'password') { %><span class="g-s">Terakhir dipakai</span><% } %>
         </a>
         <details class="other"<%= ((typeof manualOpen !== 'undefined' && manualOpen) || lastMethod === 'password') ? ' open' : '' %>>
-          <summary><span>Cara lain:</span><b>Email/username dan password</b><% if (lastMethod === 'password') { %><small class="last">· terakhir dipakai</small><% } %></summary>
+          <summary><span>Cara lain:</span><b>Email dan password</b><% if (lastMethod === 'password') { %><small class="last">· terakhir dipakai</small><% } %></summary>
           <div class="other-body">
       <% } %>
             <form method="post" action="/login">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="next" value="<%= next %>">
-              <div class="field"><label for="u"><%= alana ? 'Email Google atau username' : 'Username' %></label><input id="u" name="username" required<%= alana ? '' : ' autofocus' %> autocomplete="username"></div>
+              <div class="field"><label for="u"><%= alana ? 'Email' : 'Username' %></label><input id="u" name="username" required<%= alana ? '' : ' autofocus' %> autocomplete="username"></div>
               <div class="field"><label for="p">Password</label><input id="p" name="password" type="password" required autocomplete="current-password"></div>
               <button class="btn block mt-lg">Masuk</button>
               <p class="hint center mt">Lupa password? Minta Administrator me-reset password Anda.</p>
@@ -90,10 +90,6 @@
           </div>
         </details>
       <% } %>
-      <div class="theme-seg" role="radiogroup" aria-label="Tema tampilan">
-        <button type="button" role="radio" data-theme-set="light" aria-checked="true"><%- icon('sun', 'sm') %> Light</button>
-        <button type="button" role="radio" data-theme-set="dark" aria-checked="false"><%- icon('moon', 'sm') %> Dark</button>
-      </div>
     </div>
     <footer class="login-foot">© IT Department — The Alana and The Royal Alana Yogyakarta Hotel &amp; Convention Center. All Rights Reserved.</footer>
   </section>
