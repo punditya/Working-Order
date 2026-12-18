@@ -13,6 +13,18 @@ document.addEventListener('DOMContentLoaded', function () {
     root.classList.toggle('dark', t === 'dark');
     try { localStorage.setItem('wo-theme', t); } catch (e) { /* ignore */ }
     syncTheme();
+
+  // ---- Pop-up logout (halaman login): tombol tutup, dan hapus ?logout=1 dari URL
+  var toast = document.querySelector('[data-logout-toast]');
+  if (toast) {
+    var close = toast.querySelector('[data-toast-close]');
+    if (close) close.addEventListener('click', function () { toast.classList.add('hide'); });
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.delete('logout');
+      window.history.replaceState(null, '', u.pathname + u.search);
+    } catch (e) { /* ignore */ }
+  }
   }
   document.querySelectorAll('[data-theme-set]').forEach(function (b) {
     b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });

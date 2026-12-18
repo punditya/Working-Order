@@ -485,3 +485,16 @@ a.g-btn { text-decoration: none; }
 /* Halaman login mode gelap: tombol Google sedikit lebih gelap dari brand. */
 html.dark .login-split .g-btn { background: #3f3f46; box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
 html.dark .login-split .g-btn:hover { background: #52525b; }
+
+/* Pop-up logout di halaman login (sama seperti LnB) */
+.logout-toast { position: fixed; top: 16px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); max-width: 384px; padding: 12px 16px; border: 1px solid #a7f3d0; border-radius: 12px; background: #fff; color: #1e293b; font-size: 14px; font-weight: 500; box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); transform: translateX(-50%); animation: wo-toast-in .16s ease-out, wo-toast-out .3s ease-in 5s forwards; }
+.logout-toast > .ic:first-child { color: #059669; flex-shrink: 0; }
+.logout-toast span { flex: 1; }
+.logout-toast button { border: 0; background: none; padding: 0; color: #64748b; cursor: pointer; display: grid; place-items: center; }
+.logout-toast button:hover { color: #334155; }
+.logout-toast.hide { display: none; }
+@keyframes wo-toast-in { from { opacity: 0; transform: translate(-50%, 6px) scale(.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes wo-toast-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .logout-toast { animation: wo-toast-out 0s 5s forwards; } }
+html.dark .logout-toast { background: #27272a; color: #f4f4f5; border-color: #065f46; }
+html.dark .logout-toast button { color: #a1a1aa; }

@@ -62,7 +62,6 @@
       <h2 class="login-title">Selamat datang</h2>
       <p class="lead"><%= alana ? 'Masuk dengan akun Google kantor Anda untuk membuat dan memantau work order.' : 'Masuk dengan username dan password Anda untuk membuat dan memantau work order.' %></p>
 
-      <% if (loggedOut && !error) { %><div class="callout ok"><%- icon('check') %><span>Anda sudah keluar.</span></div><% } %>
       <% if (errorCode === 'AccountsDenied') { %>
         <div class="callout bad" role="alert"><%- icon('alert') %><span><b>Akun Google ini belum terdaftar</b><br><small>Silakan hubungi Administrator untuk mendapatkan akses.</small></span></div>
       <% } else if (error) { %><div class="callout bad" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
@@ -91,6 +90,10 @@
         </details>
       <% } %>
     </div>
+    <% if (loggedOut && !error) { %>
+    <%# Pop-up logout seperti LnB: hilang sendiri setelah 5 detik (app.js juga menghapus ?logout=1 dari URL). %>
+    <div class="logout-toast" role="status" data-logout-toast><%- icon('check') %><span>Logout berhasil. Sampai jumpa kembali!</span><button type="button" aria-label="Tutup notifikasi" data-toast-close><%- icon('x', 'sm') %></button></div>
+    <% } %>
     <footer class="login-foot">© IT Department — The Alana and The Royal Alana Yogyakarta Hotel &amp; Convention Center. All Rights Reserved.</footer>
   </section>
 </div>
