@@ -410,8 +410,8 @@ html.dark .app-badge { color: #e4e4e7; background: rgb(161 161 170 / .15); }
 .other summary { display: flex; flex-wrap: wrap; gap: 4px 12px; cursor: pointer; list-style: none; font-size: 14px; color: var(--muted); }
 .other summary::-webkit-details-marker { display: none; }
 .other summary b { color: #52525b; font-weight: 600; }
-.other summary b::after { content: " ▾"; }
-.other[open] summary b::after { content: " ▴"; }
+.other summary b:hover { text-decoration: underline; }
+.other summary .last { font-size: 12px; color: #a1a1aa; }
 html.dark .other summary b { color: #d4d4d8; }
 .other-body { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
 .login-hub { display: none; }
