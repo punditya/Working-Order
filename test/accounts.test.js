@@ -28,3 +28,28 @@ test('SSO user: created by email, then updated from Accounts (role, department)'
   const id2 = accounts.syncUser({ email: 'admin@other.test', name: 'X', access: { app: 'working-order', role: 'staff' } });
   assert.notEqual(conn.prepare('SELECT username FROM users WHERE id = ?').get(id2).username, 'admin');
 });
+
+test('forHotel: role per hotel bila ACCOUNTS_HOTEL diisi', () => {
+  const config = require('../src/config');
+  const { forHotel } = require('../src/accounts');
+  const access = {
+    app: 'working-order', role: 'admin', department: 'ENG', sub_role: null, permissions: {},
+    hotel_access: [
+      { hotel: 'ROYAL_ALANA', role: 'technician', role_name: 'Technician', department: 'ENG', sub_role: 'TECH', permissions: {} },
+      { hotel: 'ALANA_SOLO', role: 'admin', role_name: 'Admin', department: 'IT', sub_role: null, permissions: {} },
+    ],
+  };
+  const before = config.accounts.hotel;
+  try {
+    config.accounts.hotel = '';
+    assert.equal(forHotel(access).role, 'admin');
+    config.accounts.hotel = 'ROYAL_ALANA';
+    assert.equal(forHotel(access).role, 'technician');
+    assert.equal(forHotel(access).sub_role, 'TECH');
+    config.accounts.hotel = 'OTHER';
+    assert.equal(forHotel(access), null);
+    assert.equal(forHotel({ ...access, hotel_access: [] }).role, 'admin');
+  } finally {
+    config.accounts.hotel = before;
+  }
+});

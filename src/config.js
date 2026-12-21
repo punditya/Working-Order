@@ -38,6 +38,8 @@ module.exports = {
     issuer: (env.ACCOUNTS_ISSUER || '').trim().replace(/\/+$/, ''),
     clientId: (env.ACCOUNTS_CLIENT_ID || '').trim(),
     clientSecret: (env.ACCOUNTS_CLIENT_SECRET || '').trim(),
+    /** Kode hotel WO ini di Accounts (mis. ROYAL_ALANA): role mengikuti role di hotel itu. Kosong = satu role. */
+    hotel: (env.ACCOUNTS_HOTEL || '').trim(),
   },
   admin: {
     username: env.ADMIN_USERNAME || 'admin',
