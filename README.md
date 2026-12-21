@@ -83,7 +83,7 @@ Data (database SQLite & foto) tersimpan di folder `data/` (bisa diubah lewat `DA
 
 ## Login lewat Alana Accounts (Google)
 
-Bila `ACCOUNTS_ISSUER`, `ACCOUNTS_CLIENT_ID`, `ACCOUNTS_CLIENT_SECRET` diisi, halaman login menampilkan **Lanjutkan dengan Google**: Alana Accounts (`accounts.alanayogya.id`) membuka layar *Pilih akun* Google lalu kembali ke `{APP_BASE_URL}/api/auth/callback/alana`.
+Bila `ACCOUNTS_ISSUER`, `ACCOUNTS_CLIENT_ID`, `ACCOUNTS_CLIENT_SECRET` diisi, halaman login menampilkan **Lanjutkan dengan Google**: Alana Accounts (`accounts.alanayogya.id`) membuka layar *Pilih akun* Google lalu kembali ke `{APP_BASE_URL}/api/auth/callback/alana`. Bila `ACCOUNTS_HOTEL` diisi kode hotel WO ini di Accounts (mis. `ROYAL_ALANA`), role & departemen mengikuti penempatan user di hotel itu (tab Client & Permission); user tanpa hotel itu tidak bisa masuk.
 
 - Siapa yang boleh masuk dan role-nya diatur di **Accounts → Manajemen User → Beri akses → Working Order** (role: Staff, HOD, Teknisi, Engineering SPV, ACE, CE, GM, Administrator).
 - User WO dicocokkan lewat **email** (Admin → Pengguna → *Email Google*). Belum ada → dibuat otomatis. Role mengikuti Accounts; departemen ikut Accounts bila kodenya sama (mis. `FO`, `HK`), selain itu tetap seperti di WO.

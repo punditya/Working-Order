@@ -45,6 +45,21 @@ function isAccess(a) {
   return Boolean(a && typeof a.app === 'string' && typeof a.role === 'string');
 }
 
+/**
+ * Accounts can give a different role per hotel (access.hotel_access). When ACCOUNTS_HOTEL names this
+ * WO's hotel (e.g. ROYAL_ALANA), the role/department for that hotel are used, and people without
+ * that hotel get no access. Without ACCOUNTS_HOTEL (or older Accounts) the one role is used as before.
+ */
+function forHotel(access) {
+  if (!isAccess(access)) return null;
+  const hotel = config.accounts.hotel;
+  const list = Array.isArray(access.hotel_access) ? access.hotel_access : [];
+  if (!hotel || list.length === 0) return access;
+  const h = list.find((x) => x && String(x.hotel).toUpperCase() === hotel.toUpperCase());
+  if (!h) return null;
+  return { ...access, role: h.role, role_name: h.role_name, department: h.department || access.department, sub_role: h.sub_role, permissions: h.permissions || access.permissions };
+}
+
 /** Step 1: URL to Accounts (PKCE + state + nonce kept in the session). */
 async function authorizeUrl(req, next) {
   const ep = await endpoints();
@@ -95,6 +110,7 @@ async function finish(req) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.id_token) throw Object.assign(new Error(`token: ${body.error || res.status}`), { code: body.error === 'invalid_grant' ? 'AccountsDenied' : 'OAuthCallbackError' });
   const c = decodeJwtPayload(body.id_token);
+  c.access = forHotel(c.access);
   const issuerOk = String(c.iss || '').replace(/\/+$/, '') === config.accounts.issuer;
   const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
   if (!issuerOk || !aud.includes(config.accounts.clientId) || !(c.exp * 1000 > Date.now()) || c.nonce !== pending.nonce) {
@@ -152,8 +168,8 @@ async function checkAccess(email) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
-  const ok = body.allowed === true && isAccess(body.access) && mapRole(body.access);
-  return ok ? { access: body.access, name: body.user && body.user.name } : null;
+  const access = body.allowed === true ? forHotel(body.access) : null;
+  return access && mapRole(access) ? { access, name: body.user && body.user.name } : null;
 }
 
 /**
@@ -170,8 +186,8 @@ async function passwordLogin(email, password) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
-  const ok = body.allowed === true && isAccess(body.access) && body.access.app === config.accounts.clientId && mapRole(body.access);
-  return ok ? { access: body.access, name: body.user && body.user.name } : null;
+  const access = body.allowed === true && isAccess(body.access) && body.access.app === config.accounts.clientId ? forHotel(body.access) : null;
+  return access && mapRole(access) ? { access, name: body.user && body.user.name } : null;
 }
 
 /**
@@ -204,4 +220,4 @@ function logoutUrl() {
   return url.toString();
 }
 
-module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin };
+module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin, forHotel };
