@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+<%- include('_nav') %>
+<form method="post" action="/admin/roles" class="card">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="card-h"><h2>Role dari Alana Accounts <span class="pill count"><%= rows.length %></span></h2></div>
+  <div class="card-b">
+    <p class="sub">Role di master Roles Accounts muncul otomatis di sini. Role user di hotel (Accounts → Client &amp; Permission) menentukan role WO-nya.</p>
+    <% if (!enabledAccounts) { %><p class="badge warn">Alana Accounts belum diatur (ACCOUNTS_ISSUER).</p><% } %>
+    <% if (error) { %><p class="badge warn"><%= error %></p><% } %>
+  </div>
+  <% if (rows.length) { %>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Role Accounts</th><th>Role di WO</th></tr></thead>
+    <tbody>
+    <% rows.forEach(function (r) { %>
+      <tr>
+        <td><b><%= r.name %></b><span class="sub"><%= r.key %><%= r.isActive ? '' : ' · nonaktif di Accounts' %></span></td>
+        <td>
+          <input type="hidden" name="key" value="<%= r.key %>">
+          <select name="role_<%= r.key %>" aria-label="Role WO untuk <%= r.name %>">
+            <% Object.keys(ROLES).forEach(function (k) { %>
+              <option value="<%= k %>" <%= r.role === k ? 'selected' : '' %>><%= ROLES[k] %></option>
+            <% }) %>
+          </select>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <div class="card-b"><button class="btn">Simpan</button></div>
+  <% } %>
+</form>
+<%- include('../partials/footer') %>

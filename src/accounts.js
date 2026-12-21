@@ -54,10 +54,50 @@ function forHotel(access) {
   if (!isAccess(access)) return null;
   const hotel = config.accounts.hotel;
   const list = Array.isArray(access.hotel_access) ? access.hotel_access : [];
-  if (!hotel || list.length === 0) return access;
+  if (!hotel || list.length === 0) {
+    // Satu role Accounts di semua hotel → aturan role (Admin → Role Accounts) tetap berlaku.
+    const roles = [...new Set(list.map((x) => x && x.user_role).filter(Boolean))];
+    return withRule(roles.length === 1 ? { ...access, user_role: roles[0] } : access);
+  }
   const h = list.find((x) => x && String(x.hotel).toUpperCase() === hotel.toUpperCase());
   if (!h) return null;
-  return { ...access, role: h.role, role_name: h.role_name, department: h.department || access.department, sub_role: h.sub_role, permissions: h.permissions || access.permissions };
+  return withRule({ ...access, role: h.role, role_name: h.role_name, user_role: h.user_role, department: h.department || access.department, sub_role: h.sub_role, permissions: h.permissions || access.permissions });
+}
+
+/** Aturan per role Accounts (master Roles): { MANAGER: 'hod', SUPERVISOR: 'eng_spv', ... }. */
+function roleRules() {
+  try {
+    const row = db.get().prepare("SELECT value FROM app_settings WHERE key = 'accounts_roles'").get();
+    const v = row ? JSON.parse(row.value) : {};
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRoleRules(rules, userId) {
+  const clean = {};
+  for (const [k, v] of Object.entries(rules || {})) if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && ROLES[v]) clean[k] = v;
+  db.get().prepare(
+    `INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('accounts_roles', ?, datetime('now'), ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+  ).run(JSON.stringify({ ...roleRules(), ...clean }), userId || null);
+}
+
+/** Role WO menurut aturan role Accounts (bila Administrator mengaturnya), selain itu role dari Accounts. */
+function withRule(access) {
+  const rule = access.user_role ? roleRules()[access.user_role] : null;
+  return rule && ROLES[rule] ? { ...access, role: rule } : access;
+}
+
+/** Master Roles Accounts (GET /api/v1/roles) untuk halaman Admin → Role Accounts. Throws bila Accounts tidak terjangkau. */
+async function fetchRoles() {
+  const res = await fetch(`${config.accounts.issuer}/api/v1/roles`, { headers: { Authorization: basicAuth() }, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = await res.json();
+  return (Array.isArray(body.roles) ? body.roles : [])
+    .filter((r) => r && typeof r.key === 'string' && typeof r.name === 'string')
+    .map((r) => ({ key: r.key, name: r.name, isActive: r.is_active !== false, defaultRole: mapRole({ role: r.default_role }) }));
 }
 
 /** Step 1: URL to Accounts (PKCE + state + nonce kept in the session). */
@@ -220,4 +260,4 @@ function logoutUrl() {
   return url.toString();
 }
 
-module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin, forHotel };
+module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin, forHotel, roleRules, saveRoleRules, fetchRoles };
