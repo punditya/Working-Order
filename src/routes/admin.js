@@ -7,6 +7,7 @@ const browse = require('../notifications/browse');
 const { validateUserPhone } = require('./notificationsApi');
 const { requireLogin, requireRole, flash, asyncH } = require('../middleware');
 const { ROLES } = require('../constants');
+const accounts = require('../accounts');
 
 const router = express.Router();
 router.use('/admin', requireLogin, requireRole('admin'));
@@ -126,6 +127,34 @@ router.post('/admin/users/:id/validate-phone', asyncH(async (req, res) => {
   else flash(req, 'error', r.reason);
   res.redirect(`/admin/users/${req.params.id}`);
 }));
+
+// Role dari Alana Accounts (master Roles): role baru otomatis muncul; Administrator memilih role WO-nya.
+router.get('/admin/roles', asyncH(async (req, res) => {
+  let roles = [];
+  let error = null;
+  if (accounts.enabled()) {
+    try {
+      roles = await accounts.fetchRoles();
+    } catch (e) {
+      error = 'Daftar role Alana Accounts tidak bisa dimuat. Muat ulang halaman.';
+    }
+  }
+  const rules = accounts.roleRules();
+  res.render('admin/roles', {
+    title: 'Role Accounts',
+    enabledAccounts: accounts.enabled(),
+    error,
+    ROLES,
+    rows: roles.map((r) => ({ ...r, role: ROLES[rules[r.key]] ? rules[r.key] : r.defaultRole || 'staff' })),
+  });
+}));
+
+router.post('/admin/roles', (req, res) => {
+  const keys = [].concat(req.body.key || []).map(String);
+  accounts.saveRoleRules(Object.fromEntries(keys.map((k) => [k, String(req.body[`role_${k}`] || '')])), req.user.id);
+  flash(req, 'success', 'Role Accounts disimpan. Berlaku saat login atau cek ulang (maks. 5 menit).');
+  res.redirect('/admin/roles');
+});
 
 router.get('/admin/whatsapp', (req, res) => res.redirect(301, '/admin/notifications'));
 

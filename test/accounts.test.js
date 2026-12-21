@@ -53,3 +53,25 @@ test('forHotel: role per hotel bila ACCOUNTS_HOTEL diisi', () => {
     config.accounts.hotel = before;
   }
 });
+
+test('aturan role Accounts: role WO mengikuti Admin → Role Accounts', () => {
+  const config = require('../src/config');
+  const { forHotel, saveRoleRules, roleRules } = require('../src/accounts');
+  const access = {
+    app: 'working-order', role: 'staff', department: 'ENG', permissions: {},
+    hotel_access: [{ hotel: 'ROYAL_ALANA', role: 'staff', user_role: 'SUPERVISOR', department: 'ENG', sub_role: null, permissions: {} }],
+  };
+  const before = config.accounts.hotel;
+  try {
+    config.accounts.hotel = 'ROYAL_ALANA';
+    assert.equal(forHotel(access).role, 'staff');
+    saveRoleRules({ SUPERVISOR: 'eng_spv', BAD: 'nope' }, null);
+    assert.deepEqual(roleRules().SUPERVISOR, 'eng_spv');
+    assert.equal(roleRules().BAD, undefined);
+    assert.equal(forHotel(access).role, 'eng_spv');
+    config.accounts.hotel = '';
+    assert.equal(forHotel(access).role, 'eng_spv');
+  } finally {
+    config.accounts.hotel = before;
+  }
+});
