@@ -99,6 +99,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   sess TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by INTEGER
+);
 `;
 
 const DEFAULT_DEPARTMENTS = [
@@ -139,10 +146,15 @@ const MIGRATIONS = {
     work_done_by: 'INTEGER REFERENCES users(id)',
     validated_at: 'TEXT',
     validated_by: 'INTEGER REFERENCES users(id)',
+    area: 'TEXT', // ROOM | PUBLIC_AREA | OFFICE (lihat AREA di constants)
+    hotel: 'TEXT', // ROYAL_ALANA | ALANA (lihat src/hotels.js)
   },
   users: {
     phone_validated_at: 'TEXT',
     wa_chat_id: 'TEXT',
+    email: 'TEXT', // akun Google di Alana Accounts (login SSO dicocokkan lewat email)
+    avatar_url: 'TEXT', // foto profil dari Alana Accounts
+    hotels: 'TEXT', // hotel penempatan di Accounts, mis. "ROYAL_ALANA,ALANA"; kosong = semua hotel
   },
 };
 
@@ -150,9 +162,22 @@ function migrate(db) {
   for (const [table, cols] of Object.entries(MIGRATIONS)) {
     const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
     for (const [col, def] of Object.entries(cols)) {
-      if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+      if (have.has(col)) continue;
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+      // WO lama: lokasi berisi nomor kamar ("Kamar 512", "Room 1203A", "512") dianggap Room; selain itu belum ditentukan.
+      // WO lama: hotel = hotel WO ini (ACCOUNTS_HOTEL) bila diatur.
+      if (table === 'work_orders' && col === 'hotel') {
+        const h = require('./hotels').normalize(require('./config').accounts.hotel);
+        if (h) db.prepare('UPDATE work_orders SET hotel = ?').run(h);
+      }
+      if (table === 'work_orders' && col === 'area') {
+        const { roomOf } = require('./services/defects');
+        const set = db.prepare("UPDATE work_orders SET area = 'ROOM' WHERE id = ?");
+        for (const w of db.prepare('SELECT id, location FROM work_orders').all()) if (roomOf(w.location)) set.run(w.id);
+      }
     }
   }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email COLLATE NOCASE) WHERE email IS NOT NULL');
 }
 
 function seed(db) {

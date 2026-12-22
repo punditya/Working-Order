@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
@@ -23,8 +24,10 @@ function createApp() {
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
-        defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], scriptSrc: ["'self'"],
-        styleSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"],
+        defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:', ...(config.accounts.issuer ? [config.accounts.issuer] : [])], scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        // Login / logout lewat Alana Accounts: form diteruskan (redirect) ke alamat Accounts.
+        formAction: ["'self'", ...(config.accounts.issuer ? [config.accounts.issuer] : [])], frameAncestors: ["'none'"],
         upgradeInsecureRequests: config.cookieSecure ? [] : null,
       },
     },
@@ -43,7 +46,7 @@ function createApp() {
     rolling: true,
     cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, maxAge: 7 * 24 * 3600 * 1000 },
   }));
-  app.use(loadUser, csrf, flashLocals);
+  app.use(loadUser, require('./accounts').recheck, csrf, flashLocals);
   app.use((req, res, next) => {
     if (req.is('multipart/form-data')) {
       if (req.method === 'POST' && MULTIPART_ROUTES.some((r) => r.test(req.path))) return next();
@@ -52,17 +55,33 @@ function createApp() {
     verifyCsrf(req, res, next);
   });
 
+  // Versi aset (waktu ubah file terbaru) untuk ?v= di link CSS/JS: setelah update, browser langsung ambil yang baru.
+  function assetVersion() {
+    const pub = path.join(__dirname, '..', 'public');
+    try {
+      return Math.floor(Math.max(...['css/style.css', 'js/app.js', 'js/theme.js'].map((f) => fs.statSync(path.join(pub, f)).mtimeMs))).toString(36);
+    } catch { return String(Date.now()); }
+  }
   Object.assign(app.locals, constants, time, {
-    appName: config.appName, maxCeExtensions: config.escalation.maxCeExtensions, icon,
+    appName: config.appName, assetVersion: assetVersion(), maxCeExtensions: config.escalation.maxCeExtensions, icon,
     STATUS_BADGE: { PENDING_HOD: 'warn', PENDING_ASSIGNMENT: 'warn', IN_PROGRESS: 'run', WAITING_VALIDATION: 'warn', COMPLETED: 'ok', REJECTED: '', CANCELLED: '' },
+    // Logo hotel di topbar (seperti L&B): hotel penempatan user di Accounts (lihat middleware).
+    hotelLogos: require('./hotels').logos(require('./hotels').CODES),
+    HOTELS: require('./hotels').HOTELS,
+    hotelsOf: require('./hotels').forUser,
+    accountsUrl: require('./accounts').enabled() ? require('./accounts').accountUrl() : null,
+    escapeHtml: (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
     initials: (name) => String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?',
   });
   app.use((req, res, next) => { res.locals.path = req.path; res.locals.query = req.query; next(); });
 
   app.use(require('./routes/auth'));
+  // Versi yang berjalan (publik): browser memunculkan "Update baru tersedia" bila berubah.
+  app.get('/api/version', (req, res) => { res.set('Cache-Control', 'no-store').json({ version: require('./version').VERSION }); });
   app.use(require('./routes/dashboard'));
   app.use(require('./routes/workorders'));
   app.use(require('./routes/reports'));
+  app.use(require('./routes/defects'));
   app.use(require('./routes/notifications'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/notificationsApi'));

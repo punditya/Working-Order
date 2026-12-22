@@ -1,18 +1,20 @@
 'use strict';
 const crypto = require('crypto');
 const db = require('./db');
+const hotels = require('./hotels');
 
 /** Load the logged-in user (fresh from DB so role/active changes apply at once). */
 function loadUser(req, res, next) {
   res.locals.user = null;
   if (req.session && req.session.userId) {
     const u = db.get().prepare(
-      `SELECT u.id, u.username, u.full_name, u.role, u.department_id, u.phone, u.active, d.name AS department_name
+      `SELECT u.id, u.username, u.full_name, u.role, u.department_id, u.phone, u.phone_validated_at, u.email, u.avatar_url, u.hotels, u.active, d.name AS department_name
          FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = ?`
     ).get(req.session.userId);
     if (u && u.active) {
       req.user = u;
       res.locals.user = u;
+      res.locals.hotelLogos = hotels.logos(hotels.forUser(u));
       res.locals.unreadCount = db.get().prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND is_read=0').get(u.id).c;
     } else {
       req.session.userId = null;

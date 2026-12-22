@@ -7,7 +7,8 @@ const config = require('../config');
 const db = require('../db');
 const notify = require('./notify');
 const notifications = require('../notifications');
-const { STATUS, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES, PRIORITY } = require('../constants');
+const hotels = require('../hotels');
+const { STATUS, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES, PRIORITY, AREA } = require('../constants');
 const { nowIso, fmt, todayLocal, durationLabel } = require('../time');
 
 class WoError extends Error {
@@ -102,6 +103,9 @@ function list(user, filters = {}) {
     where.push('wo.status = ?');
     params.push(filters.status);
   }
+  if (filters.done) where.push(`wo.status IN ('WAITING_VALIDATION','COMPLETED')`);
+  if (filters.area) { where.push('wo.area = ?'); params.push(filters.area); }
+  if (filters.hotel) { where.push('wo.hotel = ?'); params.push(filters.hotel); }
   if (filters.department_id) { where.push('wo.department_id = ?'); params.push(Number(filters.department_id)); }
   if (filters.technician_id) {
     where.push('EXISTS (SELECT 1 FROM wo_assignees x WHERE x.wo_id = wo.id AND x.user_id = ?)');
@@ -113,8 +117,10 @@ function list(user, filters = {}) {
     params.push(like, like, like, like);
   }
   // Dates are entered in local time; created_at is UTC. Compare with local-day bounds.
-  if (filters.from) { where.push(`wo.created_at >= ?`); params.push(localDayStartIso(filters.from)); }
-  if (filters.to) { where.push(`wo.created_at < ?`); params.push(localDayStartIso(filters.to, 1)); }
+  // Defect List memfilter tanggal pekerjaan selesai; lainnya tanggal dibuat.
+  const dateCol = filters.done ? 'COALESCE(wo.work_done_at, wo.completed_at)' : 'wo.created_at';
+  if (filters.from) { where.push(`${dateCol} >= ?`); params.push(localDayStartIso(filters.from)); }
+  if (filters.to) { where.push(`${dateCol} < ?`); params.push(localDayStartIso(filters.to, 1)); }
   const limit = Math.min(Number(filters.limit) || 500, 5000);
   return conn().prepare(
     `SELECT wo.*, d.name AS department_name, r.full_name AS requester_name,
@@ -123,7 +129,7 @@ function list(user, filters = {}) {
        JOIN departments d ON d.id = wo.department_id
        JOIN users r ON r.id = wo.requester_id
       WHERE ${where.join(' AND ')}
-      ORDER BY wo.id DESC LIMIT ${limit}`
+      ORDER BY ${filters.done ? 'COALESCE(wo.work_done_at, wo.completed_at) DESC,' : ''} wo.id DESC LIMIT ${limit}`
   ).all(...params);
 }
 
@@ -151,6 +157,7 @@ function deptApprovers(departmentId) {
 
 function canApprove(user, wo) {
   if (wo.status !== STATUS.PENDING_HOD) return false;
+  if (user.role === 'admin') return true; // admin may act for any department's HOD
   return deptApprovers(wo.department_id).some((u) => u.id === user.id);
 }
 
@@ -249,8 +256,13 @@ function create(user, data, files = []) {
   const description = String(data.description || '').trim();
   const location = String(data.location || '').trim();
   const priority = PRIORITY[data.priority] ? data.priority : 'MEDIUM';
+  const area = AREA[data.area] ? data.area : null;
+  const myHotels = hotels.forUser(user);
+  const hotel = myHotels.length === 1 ? myHotels[0] : hotels.normalize(data.hotel);
   const requiredBy = String(data.required_by || '').trim();
   if (!title || !description || !location) throw new WoError('Judul, deskripsi, dan lokasi wajib diisi');
+  if (!area) throw new WoError('Pilih area: Room, Public Area, atau Office');
+  if (!hotel || !myHotels.includes(hotel)) throw new WoError('Pilih hotel');
   if (title.length > 200 || location.length > 200 || description.length > 5000) throw new WoError('Teks terlalu panjang');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(requiredBy)) throw new WoError('Tanggal dibutuhkan selesai wajib diisi');
   if (requiredBy < todayLocal()) throw new WoError('Tanggal dibutuhkan selesai tidak boleh di masa lalu');
@@ -262,10 +274,10 @@ function create(user, data, files = []) {
 
   const id = conn().transaction(() => {
     const info = conn().prepare(
-      `INSERT INTO work_orders (wo_number, title, description, location, priority, department_id, requester_id,
+      `INSERT INTO work_orders (wo_number, title, description, location, area, hotel, priority, department_id, requester_id,
                                 status, required_by, created_at, updated_at, hod_id, hod_action_at, hod_note)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(nextWoNumber(), title, description, location, priority, user.department_id, user.id,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).run(nextWoNumber(), title, description, location, area, hotel, priority, user.department_id, user.id,
       selfApprove ? STATUS.PENDING_ASSIGNMENT : STATUS.PENDING_HOD, requiredBy, now, now,
       selfApprove ? user.id : null, selfApprove ? now : null, selfApprove ? 'Diajukan langsung oleh HOD' : null);
     const woId = Number(info.lastInsertRowid);
@@ -295,7 +307,7 @@ function approve(user, woId, note) {
     `UPDATE work_orders SET status=?, hod_id=?, hod_action_at=?, hod_note=?, updated_at=? WHERE id=? AND status=?`
   ).run(STATUS.PENDING_ASSIGNMENT, user.id, now, note || null, now, woId, STATUS.PENDING_HOD).changes;
   if (!changed) throw new WoError('Work order sudah diproses', 409);
-  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : 'Disetujui HOD');
+  addHistory(woId, user.id, 'HOD_APPROVED', note ? `Disetujui: ${note}` : `Disetujui ${user.role === 'admin' ? 'Administrator' : 'HOD'}`);
   const fresh = getById(woId);
   notify.send(usersOf([wo.requester_id]), fresh, `Disetujui oleh ${user.full_name}, diteruskan ke Engineering`);
   notify.send(dispatchers(), fresh, `WO baru dari ${fresh.department_name} menunggu assign teknisi (butuh selesai ${fmt(fresh.required_by, false)})`);
@@ -322,11 +334,12 @@ function reject(user, woId, note) {
 
 function usersOf(ids) { return notify.usersByIds(ids); }
 
+/** Users that can be assigned to a work order: active technicians only (SPV/ACE dispatch, they are not assignees). */
 function technicians() {
   return conn().prepare(
     `SELECT u.*, (SELECT COUNT(*) FROM wo_assignees x JOIN work_orders w ON w.id = x.wo_id
                    WHERE x.user_id = u.id AND w.status = 'IN_PROGRESS') AS active_jobs
-       FROM users u WHERE u.active = 1 AND u.role IN ('technician','eng_spv','ace') ORDER BY u.role DESC, u.full_name`
+       FROM users u WHERE u.active = 1 AND u.role = 'technician' ORDER BY u.full_name`
   ).all();
 }
 
@@ -622,5 +635,5 @@ function needsAction(user) {
 module.exports = {
   WoError, getById, getFull, list, assignees, photos, history, isOverdue, canView, permissions,
   timelinePermission, deptApprovers, technicians, create, approve, reject, assign, updateTimeline,
-  complete, validate, cancel, needsAction, addHistory, dispatchers, recordEscalation, canValidate,
+  complete, validate, cancel, needsAction, addHistory, dispatchers, recordEscalation, canValidate, localDayStartIso,
 };

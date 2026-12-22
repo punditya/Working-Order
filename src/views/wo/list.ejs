@@ -1,8 +1,19 @@
 <%- include('../partials/header') %>
 <div class="page-h">
-  <div><h1>Work Orders</h1><p><%= items.length %> work order<%= filters.status || filters.q || filters.department_id || filters.from || filters.to ? ' sesuai filter' : '' %></p></div>
-  <a class="btn" href="/wo/new"><%- icon('plus') %> Buat Work Order</a>
+  <div><h1>Work Orders</h1><p><%= items.length %> work order<%= qs ? ' sesuai filter' : '' %><% if (!canPickDept && user.department_name) { %> · Departemen <strong><%= user.department_name %></strong><% } %></p></div>
+  <div class="row">
+    <%- include('../partials/export-dialog', { filters: filters, departments: departments, canPickDept: canPickDept, hidden: { q: filters.q, status: filters.status } }) %>
+    <a class="btn" href="/wo/new" data-testid="new-wo"><%- icon('plus') %> Buat Work Order</a>
+  </div>
 </div>
+
+<div class="kpis">
+  <a class="card kpi" href="/wo?status=PENDING"><div class="k"><span class="dot warn"></span>Pending</div><div class="v"><%= summary.Pending %></div><div class="h">dari <%= summary.total %> work order</div></a>
+  <a class="card kpi" href="/wo?status=IN_PROGRESS"><div class="k"><span class="dot run"></span>On Progress</div><div class="v"><%= summary['On Progress'] %></div><div class="h">sedang dikerjakan</div></a>
+  <a class="card kpi" href="/wo?status=COMPLETED"><div class="k"><span class="dot ok"></span>Selesai</div><div class="v"><%= summary.Selesai %></div><div class="h <%= summary.lateDone ? 'bad' : '' %>"><%= summary.lateDone %> selesai terlambat</div></a>
+  <a class="card kpi" href="/wo?status=OVERDUE"><div class="k"><span class="dot bad"></span>Lewat Target</div><div class="v"><%= summary.overdue %></div><div class="h <%= summary.overdue ? 'bad' : '' %>"><%= summary.overdue ? 'perlu perhatian' : 'semua sesuai waktu' %></div></a>
+</div>
+
 <section class="card">
   <form class="card-b filters" method="get" action="/wo">
     <div class="grow"><label for="q">Cari</label><input id="q" name="q" value="<%= filters.q %>" placeholder="No. WO, judul, lokasi"></div>
@@ -13,14 +24,16 @@
         <% Object.keys(STATUS_LABEL).forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= STATUS_LABEL[s] %></option><% }) %>
         <option value="OVERDUE" <%= filters.status === 'OVERDUE' ? 'selected' : '' %>>Lewat target</option>
       </select></div>
+    <% if (canPickDept) { %>
     <div><label for="dp">Departemen</label>
       <select id="dp" name="department_id">
         <option value="">Semua departemen</option>
         <% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
       </select></div>
+    <% } %>
     <div><label for="fr">Dari</label><input id="fr" type="date" name="from" value="<%= filters.from %>"></div>
     <div><label for="to">Sampai</label><input id="to" type="date" name="to" value="<%= filters.to %>"></div>
-    <div><button class="btn secondary"><%- icon('search') %> Tampilkan</button></div>
+    <div class="row"><button class="btn secondary"><%- icon('search') %> Tampilkan</button><% if (qs) { %><a class="btn secondary" href="/wo">Reset</a><% } %></div>
   </form>
   <%- include('../partials/wo-table', { items: items, emptyText: 'Tidak ada work order yang sesuai.' }) %>
 </section>

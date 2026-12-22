@@ -10,7 +10,7 @@ const notify = require('./notify');
 const { STATUS, STATUS_LABEL, PRIORITY, ROLES, DISPATCH_ROLES } = require('../constants');
 
 const ROLE_SHORT = {
-  staff: 'Staff', hod: 'HOD', technician: 'Teknisi', eng_spv: 'Eng SPV', ace: 'ACE', ce: 'CE', gm: 'GM', admin: 'Admin',
+  staff: 'Staff', hod: 'HOD', technician: 'Teknisi', eng_spv: 'Eng SPV', ace: 'ACE', ce: 'CE', gm: 'GM', admin: 'Administrator',
 };
 
 const PHASE = {

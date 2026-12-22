@@ -77,7 +77,7 @@ const { fmt: wib } = require('../src/notifications/clock');
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const newWo = (by = 'fo_staff', title = 'AC bocor') =>
-  wos.create(U[by], { title, description: 'Air menetes dari unit indoor', location: 'Kamar 512', priority: 'HIGH', required_by: tomorrow() });
+  wos.create(U[by], { title, description: 'Air menetes dari unit indoor', location: 'Kamar 512', area: 'ROOM', hotel: 'ROYAL_ALANA', priority: 'HIGH', required_by: tomorrow() });
 
 before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -508,6 +508,22 @@ test('webhook: HMAC required; message.ack marks delivered and read', async () =>
     await post(b, sign(b));
     r = logs('notification_id=?', row.notification_id)[0];
     assert.ok(r.read_at);
+
+    // GOWS: the receipt names the recipient by LID, not by the phone JID sendText returned
+    const row2 = conn.prepare(`SELECT * FROM notification_log WHERE status='SENT' AND notification_id<>? ORDER BY notification_id DESC LIMIT 1`).get(row.notification_id);
+    assert.ok(row2, 'a second sent message exists');
+    const keyId = row2.waha_message_id.split('_')[2];
+    const lidAck = JSON.stringify({
+      id: 'evt_2', timestamp: Date.now(), session: 'default', engine: 'GOWS', event: 'message.ack',
+      payload: { id: `true_40630424236073@lid_${keyId}`, from: '40630424236073@lid', fromMe: true, ack: 2, ackName: 'DEVICE' },
+    });
+    const other = JSON.stringify({
+      id: 'evt_3', timestamp: Date.now(), session: 'default', engine: 'GOWS', event: 'message.ack',
+      payload: { id: `false_40630424236073@lid_${keyId}`, fromMe: false, ack: 2, ackName: 'DEVICE' },
+    });
+    assert.equal((await (await post(other, sign(other))).json()).handled, false, 'incoming message ack ignored');
+    assert.equal((await (await post(lidAck, sign(lidAck))).json()).handled, true);
+    assert.equal(logs('notification_id=?', row2.notification_id)[0].status, 'DELIVERED', 'LID ack matched by message key');
 
     const api = await fetch(`${url}/api/notifications/status`);
     assert.equal(api.status, 401, 'admin API needs login');

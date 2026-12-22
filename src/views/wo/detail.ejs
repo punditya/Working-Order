@@ -31,7 +31,8 @@
       <div class="card-b lg">
         <dl class="dl">
           <dt>Pengaju</dt><dd><%= wo.requester_name %> · <%= wo.department_name %></dd>
-          <dt>Lokasi</dt><dd><%= wo.location %></dd>
+          <% if (wo.hotel) { %><dt>Hotel</dt><dd><%= HOTELS[wo.hotel] ? HOTELS[wo.hotel].name : wo.hotel %></dd><% } %>
+          <dt>Lokasi</dt><dd><%= wo.location %><% if (wo.area) { %> <span class="hint">· <%= AREA[wo.area] %></span><% } %></dd>
           <dt>Dibuat</dt><dd class="tnum"><%= fmt(wo.created_at) %></dd>
           <dt>Dibutuhkan selesai</dt><dd class="tnum"><%= fmt(wo.required_by, false) %></dd>
           <dt>Approval HOD</dt><dd><%= wo.hod_action_at ? (wo.hod_name || '-') + ' · ' + fmt(wo.hod_action_at) : '-' %><% if (wo.hod_note) { %><span class="hint"> — <%= wo.hod_note %></span><% } %></dd>
@@ -85,7 +86,7 @@
   <div>
     <% if (perms.approve) { %>
     <section class="card action">
-      <div class="card-h"><h2><%- icon('check') %> Approval HOD</h2></div>
+      <div class="card-h"><h2><%- icon('check') %> Approval HOD<% if (user.role === 'admin') { %> <span class="hint">(sebagai Administrator)</span><% } %></h2></div>
       <div class="card-b vstack">
         <form method="post" action="/wo/<%= wo.id %>/approve" class="vstack">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
