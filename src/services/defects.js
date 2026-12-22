@@ -3,9 +3,6 @@
  * Defect List: riwayat WO yang sudah dikerjakan, difilter per area (Room / Public Area / Office).
  * Nomor kamar dibaca dari kolom Lokasi (mis. "Kamar 512", "Room 1203A", "Kmr. 305 kamar mandi", "512").
  */
-const ExcelJS = require('exceljs');
-const config = require('../config');
-const { fmt, nowIso } = require('../time');
 
 const ROOM_RE = /\b(?:kamar|kmr|room|rm|unit|villa|suite)\.?\s*(?:no\.?\s*)?#?\s*(\d{3,4}[a-z]?)\b/i;
 const BARE_RE = /^\s*#?(\d{3,4}[a-z]?)\b/i;
@@ -43,25 +40,4 @@ function build(user, filters) {
   return { items, repeat, floors };
 }
 
-async function xlsx(user, filters, out) {
-  const { AREA } = require('../constants');
-  const { items } = build(user, filters);
-  const wb = new ExcelJS.Workbook();
-  wb.creator = config.appName;
-  wb.created = new Date();
-  const s = wb.addWorksheet('Defect List');
-  s.addRow([`Defect List · ${filters.area ? AREA[filters.area] : 'Semua area'}`]).font = { bold: true, size: 14, color: { argb: 'FF7A1F1F' } };
-  s.addRow([`Dicetak ${fmt(nowIso())} oleh ${user.full_name}`]);
-  s.addRow([]);
-  const head = s.addRow(['Selesai', 'Area', 'Lokasi', 'Kamar', 'Lantai', 'No. WO', 'Pekerjaan', 'Departemen', 'Teknisi', 'Catatan penyelesaian', 'Status']);
-  head.font = { bold: true };
-  const { STATUS_LABEL } = require('../constants');
-  for (const w of items) {
-    s.addRow([fmt(w.done_at), w.area ? AREA[w.area] : '', w.location, w.room || '', floorOf(w.room) || '', w.wo_number, w.title, w.department_name, w.assignee_names || '', w.completion_note || '', STATUS_LABEL[w.status] || w.status]);
-  }
-  [18, 12, 24, 9, 8, 16, 36, 18, 24, 40, 18].forEach((wd, i) => { s.getColumn(i + 1).width = wd; });
-  s.views = [{ state: 'frozen', ySplit: 4 }];
-  await wb.xlsx.write(out);
-}
-
-module.exports = { roomOf, floorOf, build, xlsx };
+module.exports = { roomOf, floorOf, build };

@@ -5,6 +5,10 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="card-b lg form-grid">
     <div class="full"><label for="t">Judul pekerjaan *</label><input id="t" name="title" maxlength="200" required value="<%= form.title || '' %>" placeholder="mis. AC kamar 512 tidak dingin"></div>
+    <% var myHotels = hotelsOf(user); if (myHotels.length > 1) { %>
+    <div class="full"><label for="ho">Hotel *</label>
+      <select id="ho" name="hotel" required><option value="">Pilih hotel</option><% myHotels.forEach(function (h) { %><option value="<%= h %>" <%= form.hotel === h ? 'selected' : '' %>><%= HOTELS[h].name %></option><% }) %></select></div>
+    <% } %>
     <div><label for="ar">Area *</label>
       <select id="ar" name="area" required><option value="">Pilih area</option><% Object.keys(AREA).forEach(function (a) { %><option value="<%= a %>" <%= form.area === a ? 'selected' : '' %>><%= AREA[a] %></option><% }) %></select></div>
     <div><label for="l">Lokasi *</label><input id="l" name="location" maxlength="200" required value="<%= form.location || '' %>" placeholder="mis. Kamar 512 / Lobby / Kitchen"></div>

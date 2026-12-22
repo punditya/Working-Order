@@ -42,9 +42,10 @@ const notifs = (u) => conn.prepare('SELECT message FROM notifications WHERE user
 let woId;
 
 test('staff submits -> pending HOD, HOD notified via app + WA', async () => {
-  assert.throws(() => wos.create(U.fo_staff, { title: 'x', description: 'y', location: 'z', area: 'ROOM', required_by: '2000-01-01' }), /masa lalu/);
+  assert.throws(() => wos.create(U.fo_staff, { title: 'x', description: 'y', location: 'z', area: 'ROOM', hotel: 'ROYAL_ALANA', required_by: '2000-01-01' }), /masa lalu/);
   assert.throws(() => wos.create(U.fo_staff, { title: 'x', description: 'y', location: 'z', required_by: tomorrow() }), /area/);
-  const wo = wos.create(U.fo_staff, { title: 'AC bocor', description: 'Menetes', location: 'Kamar 512', area: 'ROOM', priority: 'HIGH', required_by: tomorrow() },
+  assert.throws(() => wos.create(U.fo_staff, { title: 'x', description: 'y', location: 'z', area: 'ROOM', required_by: tomorrow() }), /hotel/);
+  const wo = wos.create(U.fo_staff, { title: 'AC bocor', description: 'Menetes', location: 'Kamar 512', area: 'ROOM', hotel: 'ROYAL_ALANA', priority: 'HIGH', required_by: tomorrow() },
     [{ filename: 'a.jpg', originalname: 'a.jpg' }]);
   woId = wo.id;
   assert.equal(wo.status, 'PENDING_HOD');
@@ -167,22 +168,22 @@ test('complete requires after photo; technician done waits for validation', () =
 });
 
 test('HOD submission is auto-approved; reject needs reason; cancel', () => {
-  const a = wos.create(U.hk_hod, { title: 'Lampu', description: 'mati', location: 'Lt 3', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const a = wos.create(U.hk_hod, { title: 'Lampu', description: 'mati', location: 'Lt 3', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   assert.equal(a.status, 'PENDING_ASSIGNMENT');
-  const b = wos.create(U.hk_staff, { title: 'Kran', description: 'bocor', location: 'Pantry', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const b = wos.create(U.hk_staff, { title: 'Kran', description: 'bocor', location: 'Pantry', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   assert.throws(() => wos.reject(U.hk_hod, b.id, ''), /Alasan/);
   assert.equal(wos.reject(U.hk_hod, b.id, 'duplikat').status, 'REJECTED');
   const admin = conn.prepare(`SELECT * FROM users WHERE role='admin' LIMIT 1`).get();
-  const d = wos.create(U.hk_staff, { title: 'Wastafel', description: 'mampet', location: 'Lobby', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const d = wos.create(U.hk_staff, { title: 'Wastafel', description: 'mampet', location: 'Lobby', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   assert.equal(wos.permissions(admin, d).approve, true, 'admin can approve any department');
   const ad = wos.approve(admin, d.id);
   assert.equal(ad.status, 'PENDING_ASSIGNMENT');
   assert.equal(ad.hod_id, admin.id);
   assert.ok(conn.prepare(`SELECT 1 FROM wo_history WHERE wo_id=? AND detail='Disetujui Administrator'`).get(d.id));
   assert.equal(wos.permissions(admin, ad).approve, false, 'only while pending HOD');
-  const e = wos.create(U.hk_staff, { title: 'Jendela', description: 'retak', location: 'Lt 2', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const e = wos.create(U.hk_staff, { title: 'Jendela', description: 'retak', location: 'Lt 2', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   assert.equal(wos.reject(admin, e.id, 'bukan Engineering').status, 'REJECTED');
-  const c = wos.create(U.hk_staff, { title: 'Pintu', description: 'macet', location: 'Linen', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const c = wos.create(U.hk_staff, { title: 'Pintu', description: 'macet', location: 'Linen', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   assert.throws(() => wos.cancel(U.fo_staff, c.id), /tidak dapat/);
   assert.equal(wos.cancel(U.hk_staff, c.id, 'salah input').status, 'CANCELLED');
 });
@@ -219,12 +220,24 @@ test('phone normalization', () => {
 });
 
 test('Defect List: hanya WO yang sudah dikerjakan, filter area', () => {
-  const r = wos.create(U.hk_staff, { title: 'Shower', description: 'bocor', location: 'Kamar 301', area: 'ROOM', required_by: tomorrow() });
-  const p = wos.create(U.hk_staff, { title: 'Lampu', description: 'mati', location: 'Lobby', area: 'PUBLIC_AREA', required_by: tomorrow() });
+  const r = wos.create(U.hk_staff, { title: 'Shower', description: 'bocor', location: 'Kamar 301', area: 'ROOM', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
+  const p = wos.create(U.hk_staff, { title: 'Lampu', description: 'mati', location: 'Lobby', area: 'PUBLIC_AREA', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
   db.get().prepare("UPDATE work_orders SET status = 'COMPLETED', completed_at = ? WHERE id IN (?, ?)").run(new Date().toISOString(), r.id, p.id);
-  const rooms = wos.list(U.gm, { done: true, area: 'ROOM' }).map((w) => w.id);
+  const rooms = wos.list(U.gm, { done: true, area: 'ROOM', hotel: 'ROYAL_ALANA' }).map((w) => w.id);
   assert.ok(rooms.includes(r.id));
   assert.ok(!rooms.includes(p.id));
-  const open = wos.create(U.hk_staff, { title: 'AC', description: 'panas', location: 'Kamar 302', area: 'ROOM', required_by: tomorrow() });
-  assert.ok(!wos.list(U.gm, { done: true, area: 'ROOM' }).some((w) => w.id === open.id));
+  const open = wos.create(U.hk_staff, { title: 'AC', description: 'panas', location: 'Kamar 302', area: 'ROOM', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
+  assert.ok(!wos.list(U.gm, { done: true, area: 'ROOM', hotel: 'ROYAL_ALANA' }).some((w) => w.id === open.id));
+});
+
+test('hotel: dari penempatan Accounts; satu hotel otomatis; filter hotel', () => {
+  const hotels = require('../src/hotels');
+  assert.equal(hotels.fromAccess({ hotels: ['royal_alana'] }), 'ROYAL_ALANA');
+  assert.equal(hotels.fromAccess({ all_hotels: true, hotels: [] }), null);
+  assert.deepEqual(hotels.forUser({ hotels: null }), ['ROYAL_ALANA', 'ALANA']);
+  const one = { ...U.hk_staff, hotels: 'ALANA' };
+  const w = wos.create(one, { title: 'TV', description: 'mati', location: 'Kamar 210', area: 'ROOM', hotel: 'ROYAL_ALANA', required_by: tomorrow() });
+  assert.equal(db.get().prepare('SELECT hotel FROM work_orders WHERE id = ?').get(w.id).hotel, 'ALANA');
+  assert.ok(wos.list(U.gm, { hotel: 'ALANA' }).some((x) => x.id === w.id));
+  assert.ok(!wos.list(U.gm, { hotel: 'ROYAL_ALANA' }).some((x) => x.id === w.id));
 });

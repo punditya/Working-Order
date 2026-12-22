@@ -13,6 +13,7 @@ const bcrypt = require('bcryptjs');
 const config = require('./config');
 const db = require('./db');
 const { ROLES } = require('./constants');
+const hotels = require('./hotels');
 
 const RECHECK_MS = 5 * 60 * 1000;
 const RETRY_AFTER_ERROR_MS = 60 * 1000;
@@ -189,6 +190,7 @@ function syncUser({ email, name, access, profile }) {
     ).run(uniqueUsername(mail), bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), name || mail, role, dept, mail);
     id = Number(r.lastInsertRowid);
   }
+  conn.prepare('UPDATE users SET hotels = ? WHERE id = ?').run(hotels.fromAccess(access), id);
   if (profile) conn.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(p.picture || null, id);
   if (p.phone) {
     const cur = conn.prepare('SELECT phone, phone_validated_at FROM users WHERE id = ?').get(id);

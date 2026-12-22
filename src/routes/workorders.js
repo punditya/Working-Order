@@ -59,7 +59,8 @@ router.post('/wo/new', requireLogin, upload.array('photos', MAX_FILES), verifyCs
   }
 }));
 
-router.get('/wo/:id', requireLogin, (req, res) => {
+router.get('/wo/:id', requireLogin, (req, res, next) => {
+  if (!/^\d+$/.test(req.params.id)) return next(); // mis. /wo/export
   const wo = loadVisible(req, res);
   if (!wo) return;
   const perms = wos.permissions(req.user, wo);

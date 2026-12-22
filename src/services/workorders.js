@@ -7,6 +7,7 @@ const config = require('../config');
 const db = require('../db');
 const notify = require('./notify');
 const notifications = require('../notifications');
+const hotels = require('../hotels');
 const { STATUS, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES, PRIORITY, AREA } = require('../constants');
 const { nowIso, fmt, todayLocal, durationLabel } = require('../time');
 
@@ -104,6 +105,7 @@ function list(user, filters = {}) {
   }
   if (filters.done) where.push(`wo.status IN ('WAITING_VALIDATION','COMPLETED')`);
   if (filters.area) { where.push('wo.area = ?'); params.push(filters.area); }
+  if (filters.hotel) { where.push('wo.hotel = ?'); params.push(filters.hotel); }
   if (filters.department_id) { where.push('wo.department_id = ?'); params.push(Number(filters.department_id)); }
   if (filters.technician_id) {
     where.push('EXISTS (SELECT 1 FROM wo_assignees x WHERE x.wo_id = wo.id AND x.user_id = ?)');
@@ -255,9 +257,12 @@ function create(user, data, files = []) {
   const location = String(data.location || '').trim();
   const priority = PRIORITY[data.priority] ? data.priority : 'MEDIUM';
   const area = AREA[data.area] ? data.area : null;
+  const myHotels = hotels.forUser(user);
+  const hotel = myHotels.length === 1 ? myHotels[0] : hotels.normalize(data.hotel);
   const requiredBy = String(data.required_by || '').trim();
   if (!title || !description || !location) throw new WoError('Judul, deskripsi, dan lokasi wajib diisi');
   if (!area) throw new WoError('Pilih area: Room, Public Area, atau Office');
+  if (!hotel || !myHotels.includes(hotel)) throw new WoError('Pilih hotel');
   if (title.length > 200 || location.length > 200 || description.length > 5000) throw new WoError('Teks terlalu panjang');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(requiredBy)) throw new WoError('Tanggal dibutuhkan selesai wajib diisi');
   if (requiredBy < todayLocal()) throw new WoError('Tanggal dibutuhkan selesai tidak boleh di masa lalu');
@@ -269,10 +274,10 @@ function create(user, data, files = []) {
 
   const id = conn().transaction(() => {
     const info = conn().prepare(
-      `INSERT INTO work_orders (wo_number, title, description, location, area, priority, department_id, requester_id,
+      `INSERT INTO work_orders (wo_number, title, description, location, area, hotel, priority, department_id, requester_id,
                                 status, required_by, created_at, updated_at, hod_id, hod_action_at, hod_note)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(nextWoNumber(), title, description, location, area, priority, user.department_id, user.id,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).run(nextWoNumber(), title, description, location, area, hotel, priority, user.department_id, user.id,
       selfApprove ? STATUS.PENDING_ASSIGNMENT : STATUS.PENDING_HOD, requiredBy, now, now,
       selfApprove ? user.id : null, selfApprove ? now : null, selfApprove ? 'Diajukan langsung oleh HOD' : null);
     const woId = Number(info.lastInsertRowid);

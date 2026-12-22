@@ -2,7 +2,7 @@
 <% var areaTabs = [['ROOM', 'Room'], ['PUBLIC_AREA', 'Public Area'], ['OFFICE', 'Office'], ['ALL', 'Semua']]; %>
 <div class="page-h">
   <div><h1>Defect List</h1><p>Riwayat work order yang sudah dikerjakan · <%= items.length %> pekerjaan</p></div>
-  <div class="row"><a class="btn secondary" href="/defects/export.xlsx?<%= qsOf(filters) %>"><%- icon('sheet') %> Export Excel</a></div>
+  <div class="row"><%- include('partials/export-dialog', { filters: filters, departments: departments, canPickDept: canPickDept, done: true, hidden: { q: filters.q } }) %></div>
 </div>
 
 <nav class="seg-tabs" aria-label="Area">
