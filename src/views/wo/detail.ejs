@@ -31,6 +31,7 @@
       <div class="card-b lg">
         <dl class="dl">
           <dt>Pengaju</dt><dd><%= wo.requester_name %> · <%= wo.department_name %></dd>
+          <% if (wo.hotel) { %><dt>Hotel</dt><dd><%= HOTELS[wo.hotel] ? HOTELS[wo.hotel].name : wo.hotel %></dd><% } %>
           <dt>Lokasi</dt><dd><%= wo.location %><% if (wo.area) { %> <span class="hint">· <%= AREA[wo.area] %></span><% } %></dd>
           <dt>Dibuat</dt><dd class="tnum"><%= fmt(wo.created_at) %></dd>
           <dt>Dibutuhkan selesai</dt><dd class="tnum"><%= fmt(wo.required_by, false) %></dd>

@@ -1,9 +1,9 @@
 'use strict';
 const express = require('express');
 const defects = require('../services/defects');
-const { requireLogin, asyncH } = require('../middleware');
-const { AREA } = require('../constants');
-const { todayLocal } = require('../time');
+const { requireLogin } = require('../middleware');
+const db = require('../db');
+const { AREA, ALL_ACCESS_ROLES } = require('../constants');
 
 const router = express.Router();
 
@@ -29,14 +29,9 @@ function qsOf(f, extra = {}) {
 
 router.get('/defects', requireLogin, (req, res) => {
   const filters = defectFilters(req);
-  res.render('defects', { title: 'Defect List', filters, qsOf, ...defects.build(req.user, filters) });
+  const canPickDept = ALL_ACCESS_ROLES.includes(req.user.role);
+  const departments = canPickDept ? db.get().prepare('SELECT id, name FROM departments ORDER BY name').all() : [];
+  res.render('defects', { title: 'Defect List', filters, qsOf, canPickDept, departments, ...defects.build(req.user, filters) });
 });
-
-router.get('/defects/export.xlsx', requireLogin, asyncH(async (req, res) => {
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="defect-list-${todayLocal()}.xlsx"`);
-  await defects.xlsx(req.user, defectFilters(req), res);
-  res.end();
-}));
 
 module.exports = router;

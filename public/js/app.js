@@ -34,6 +34,71 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (e) { /* ignore */ }
   }
 
+  // ---- "Update baru tersedia": setelah web di-deploy ulang, tawarkan muat ulang (sama dengan web Alana lain).
+  (function () {
+    var loaded = null, shown = null, dismissed = null;
+    function show(v) {
+      if (shown === v || dismissed === v) return;
+      shown = v;
+      var old = document.querySelector('.update-notice');
+      if (old) old.remove();
+      var el = document.createElement('div');
+      el.className = 'update-notice';
+      el.setAttribute('role', 'status');
+      el.setAttribute('data-testid', 'update-notice');
+      el.innerHTML = '<span class="update-dot" aria-hidden="true"></span><span>Update baru tersedia</span>' +
+        '<button type="button" class="update-go">Update</button>' +
+        '<button type="button" class="update-x" aria-label="Tutup">×</button>';
+      el.querySelector('.update-go').addEventListener('click', function () { window.location.reload(); });
+      el.querySelector('.update-x').addEventListener('click', function () { dismissed = v; el.remove(); });
+      document.body.appendChild(el);
+    }
+    function check() {
+      fetch('/api/version', { cache: 'no-store', credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (b) {
+          var v = b && typeof b.version === 'string' ? b.version : null;
+          if (!v) return;
+          if (!loaded) loaded = v; else if (v !== loaded) show(v);
+        })
+        .catch(function () { /* offline: coba lagi nanti */ });
+    }
+    check();
+    setInterval(check, 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+  })();
+
+  // ---- Dialog Export: filter tanggal, hotel, departemen, area + format PDF/Excel
+  document.querySelectorAll('[data-export-open]').forEach(function (btn) {
+    var dlg = btn.parentNode.querySelector('[data-export-dialog]');
+    if (!dlg) return;
+    var form = dlg.querySelector('[data-export-form]');
+    var err = dlg.querySelector('[data-export-error]');
+    var last = null;
+    function close() { dlg.hidden = true; document.body.style.overflow = ''; if (last) last.focus(); }
+    btn.addEventListener('click', function () {
+      last = document.activeElement;
+      err.hidden = true;
+      dlg.hidden = false;
+      document.body.style.overflow = 'hidden';
+      var first = form.querySelector('input:not([type=hidden]),select');
+      if (first) first.focus();
+    });
+    dlg.querySelectorAll('[data-export-close]').forEach(function (c) { c.addEventListener('click', close); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !dlg.hidden) close(); });
+    form.addEventListener('submit', function (e) {
+      var from = form.elements.from.value, to = form.elements.to.value;
+      if (from && to && from > to) {
+        e.preventDefault();
+        err.textContent = 'Tanggal "dari" harus sebelum atau sama dengan "sampai".';
+        err.hidden = false;
+        return;
+      }
+      // File diunduh; halaman tetap. Tutup dialog sesaat setelah unduhan dimulai.
+      setTimeout(close, 300);
+    });
+  });
+
   // ---- Menu akun (pojok kanan atas, seperti L&B): My Account / Clear Site Data / Logout
   var menus = document.querySelectorAll('[data-user-menu]');
   function closeMenus(except) {

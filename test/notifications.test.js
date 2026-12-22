@@ -77,7 +77,7 @@ const { fmt: wib } = require('../src/notifications/clock');
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const newWo = (by = 'fo_staff', title = 'AC bocor') =>
-  wos.create(U[by], { title, description: 'Air menetes dari unit indoor', location: 'Kamar 512', area: 'ROOM', priority: 'HIGH', required_by: tomorrow() });
+  wos.create(U[by], { title, description: 'Air menetes dari unit indoor', location: 'Kamar 512', area: 'ROOM', hotel: 'ROYAL_ALANA', priority: 'HIGH', required_by: tomorrow() });
 
 before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
