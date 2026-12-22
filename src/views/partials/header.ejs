@@ -16,6 +16,7 @@
   var nav = [
     { href: '/', label: 'Dashboard', ic: 'dashboard', on: path === '/' },
     { href: '/wo', label: 'Work Orders', ic: 'list', on: path.indexOf('/wo') === 0 },
+    { href: '/defects', label: 'Defect List', ic: 'history', on: path.indexOf('/defects') === 0 },
     { href: '/notifications', label: 'Notifikasi', ic: 'bell', on: path.indexOf('/notifications') === 0, count: unreadCount },
   ];
   var adminNav = user.role === 'admin' ? [

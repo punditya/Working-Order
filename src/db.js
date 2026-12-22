@@ -146,6 +146,7 @@ const MIGRATIONS = {
     work_done_by: 'INTEGER REFERENCES users(id)',
     validated_at: 'TEXT',
     validated_by: 'INTEGER REFERENCES users(id)',
+    area: 'TEXT', // ROOM | PUBLIC_AREA | OFFICE (lihat AREA di constants)
   },
   users: {
     phone_validated_at: 'TEXT',
@@ -159,7 +160,14 @@ function migrate(db) {
   for (const [table, cols] of Object.entries(MIGRATIONS)) {
     const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
     for (const [col, def] of Object.entries(cols)) {
-      if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+      if (have.has(col)) continue;
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+      // WO lama: lokasi berisi nomor kamar ("Kamar 512", "Room 1203A", "512") dianggap Room; selain itu belum ditentukan.
+      if (table === 'work_orders' && col === 'area') {
+        const { roomOf } = require('./services/defects');
+        const set = db.prepare("UPDATE work_orders SET area = 'ROOM' WHERE id = ?");
+        for (const w of db.prepare('SELECT id, location FROM work_orders').all()) if (roomOf(w.location)) set.run(w.id);
+      }
     }
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email COLLATE NOCASE) WHERE email IS NOT NULL');

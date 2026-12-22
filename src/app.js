@@ -86,6 +86,7 @@ function createApp() {
   app.use(require('./routes/dashboard'));
   app.use(require('./routes/workorders'));
   app.use(require('./routes/reports'));
+  app.use(require('./routes/defects'));
   app.use(require('./routes/notifications'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/notificationsApi'));

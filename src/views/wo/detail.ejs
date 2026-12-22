@@ -31,7 +31,7 @@
       <div class="card-b lg">
         <dl class="dl">
           <dt>Pengaju</dt><dd><%= wo.requester_name %> · <%= wo.department_name %></dd>
-          <dt>Lokasi</dt><dd><%= wo.location %></dd>
+          <dt>Lokasi</dt><dd><%= wo.location %><% if (wo.area) { %> <span class="hint">· <%= AREA[wo.area] %></span><% } %></dd>
           <dt>Dibuat</dt><dd class="tnum"><%= fmt(wo.created_at) %></dd>
           <dt>Dibutuhkan selesai</dt><dd class="tnum"><%= fmt(wo.required_by, false) %></dd>
           <dt>Approval HOD</dt><dd><%= wo.hod_action_at ? (wo.hod_name || '-') + ' · ' + fmt(wo.hod_action_at) : '-' %><% if (wo.hod_note) { %><span class="hint"> — <%= wo.hod_note %></span><% } %></dd>

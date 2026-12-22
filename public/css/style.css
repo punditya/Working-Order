@@ -581,3 +581,13 @@ html.dark .um-pop a, html.dark .um-pop button { color: var(--ink) !important; }
 .narrow { max-width: 640px; }
 .h-sm { font-size: 15px; }
 @media (max-width: 1023px) { .page-h .bell-btn { display: none; } }
+
+/* ---------- Defect List ---------- */
+.seg-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 10px; background: var(--track); flex-wrap: wrap; }
+.seg-tabs a { padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 500; color: var(--muted) !important; text-decoration: none; }
+.seg-tabs a:hover { color: var(--ink) !important; }
+.seg-tabs a[aria-current="page"] { background: var(--surface); color: var(--ink) !important; box-shadow: var(--shadow); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; color: var(--ink-2) !important; text-decoration: none; }
+.chip:hover { background: var(--hover); }
+.chip b { color: var(--bad-text); font-weight: 600; }

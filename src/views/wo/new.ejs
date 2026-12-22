@@ -5,7 +5,9 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="card-b lg form-grid">
     <div class="full"><label for="t">Judul pekerjaan *</label><input id="t" name="title" maxlength="200" required value="<%= form.title || '' %>" placeholder="mis. AC kamar 512 tidak dingin"></div>
-    <div class="full"><label for="l">Lokasi *</label><input id="l" name="location" maxlength="200" required value="<%= form.location || '' %>" placeholder="mis. Kamar 512 / Lobby / Kitchen"></div>
+    <div><label for="ar">Area *</label>
+      <select id="ar" name="area" required><option value="">Pilih area</option><% Object.keys(AREA).forEach(function (a) { %><option value="<%= a %>" <%= form.area === a ? 'selected' : '' %>><%= AREA[a] %></option><% }) %></select></div>
+    <div><label for="l">Lokasi *</label><input id="l" name="location" maxlength="200" required value="<%= form.location || '' %>" placeholder="mis. Kamar 512 / Lobby / Kitchen"></div>
     <div class="full"><label for="d">Deskripsi masalah *</label><textarea id="d" name="description" rows="5" maxlength="5000" required><%= form.description || '' %></textarea></div>
     <div><label for="pr">Prioritas</label>
       <select id="pr" name="priority"><% Object.keys(PRIORITY).forEach(function (p) { %><option value="<%= p %>" <%= (form.priority || 'MEDIUM') === p ? 'selected' : '' %>><%= PRIORITY[p] %></option><% }) %></select></div>
