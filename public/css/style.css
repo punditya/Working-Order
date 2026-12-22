@@ -498,3 +498,20 @@ html.dark .login-split .g-btn:hover { background: #52525b; }
 @media (prefers-reduced-motion: reduce) { .logout-toast { animation: wo-toast-out 0s 5s forwards; } }
 html.dark .logout-toast { background: #27272a; color: #f4f4f5; border-color: #065f46; }
 html.dark .logout-toast button { color: #a1a1aa; }
+
+/* ---- Dialog milik web (pengganti confirm/alert browser) */
+.wo-dialog { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; }
+.wo-dialog-backdrop { position: fixed; inset: 0; background: var(--overlay); backdrop-filter: blur(2px); animation: wo-fade .15s ease-out; }
+.wo-dialog-panel { position: relative; width: 100%; max-width: 420px; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 40px -12px rgb(15 23 42 / .35); animation: pop .18s ease-out; }
+.wo-dialog-head { display: flex; gap: 14px; align-items: flex-start; }
+.wo-dialog-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 999px; font-weight: 700; font-size: 18px; }
+.wo-dialog-icon.danger { background: var(--bad-bg); color: var(--bad-text); }
+.wo-dialog-icon.ok { background: var(--ok-bg); color: var(--ok); }
+.wo-dialog-icon.brand { background: var(--brand-soft); color: var(--brand-text); }
+.wo-dialog-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); line-height: 1.4; }
+.wo-dialog-text { margin: 6px 0 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.wo-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.wo-dialog-actions .btn { width: auto; }
+.wo-dialog-actions .btn.danger { background: var(--bad); }
+.wo-dialog-actions .btn.danger:hover { background: #b91c1c; }
+@keyframes wo-fade { from { opacity: 0; } to { opacity: 1; } }

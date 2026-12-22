@@ -13,6 +13,14 @@ document.addEventListener('DOMContentLoaded', function () {
     root.classList.toggle('dark', t === 'dark');
     try { localStorage.setItem('wo-theme', t); } catch (e) { /* ignore */ }
     syncTheme();
+  }
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(root.classList.contains('dark') ? 'light' : 'dark'); });
+  });
+  syncTheme();
 
   // ---- Pop-up logout (halaman login): tombol tutup, dan hapus ?logout=1 dari URL
   var toast = document.querySelector('[data-logout-toast]');
@@ -25,14 +33,6 @@ document.addEventListener('DOMContentLoaded', function () {
       window.history.replaceState(null, '', u.pathname + u.search);
     } catch (e) { /* ignore */ }
   }
-  }
-  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
-    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
-  });
-  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
-    b.addEventListener('click', function () { setTheme(root.classList.contains('dark') ? 'light' : 'dark'); });
-  });
-  syncTheme();
 
   // ---- Drawer navigasi (mobile / tablet)
   var sidebar = document.getElementById('sidebar');
@@ -47,10 +47,76 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-nav-close]').forEach(function (b) { b.addEventListener('click', function () { nav(false); }); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') nav(false); });
 
-  // ---- Konfirmasi
+  // ---- Dialog milik web (pengganti confirm/alert bawaan browser)
+  // opts: { title, text, ok, cancel, tone: 'danger'|'ok'|'brand', alert: true }. Hasil: Promise<boolean>.
+  function dialog(opts) {
+    return new Promise(function (resolve) {
+      var prev = document.activeElement;
+      var wrap = document.createElement('div');
+      wrap.className = 'wo-dialog';
+      wrap.setAttribute('role', 'alertdialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.innerHTML =
+        '<div class="wo-dialog-backdrop" data-dialog-cancel></div>' +
+        '<div class="wo-dialog-panel" role="document">' +
+        '<div class="wo-dialog-head"><span class="wo-dialog-icon ' + (opts.tone || 'danger') + '" aria-hidden="true">!</span>' +
+        '<div><h2 class="wo-dialog-title"></h2><p class="wo-dialog-text"></p></div></div>' +
+        '<div class="wo-dialog-actions">' +
+        (opts.alert ? '' : '<button type="button" class="btn secondary" data-dialog-cancel></button>') +
+        '<button type="button" class="btn" data-dialog-ok></button></div></div>';
+      wrap.querySelector('.wo-dialog-title').textContent = opts.title;
+      var text = wrap.querySelector('.wo-dialog-text');
+      if (opts.text) text.textContent = opts.text; else text.remove();
+      var okBtn = wrap.querySelector('[data-dialog-ok]');
+      okBtn.textContent = opts.ok || (opts.alert ? 'OK' : 'Ya, lanjutkan');
+      okBtn.classList.add(opts.alert ? 'brand' : (opts.tone || 'danger'));
+      var cancelBtn = wrap.querySelector('button[data-dialog-cancel]');
+      if (cancelBtn) cancelBtn.textContent = opts.cancel || 'Batal';
+      var title = wrap.querySelector('.wo-dialog-title');
+      title.id = 'wo-dialog-' + Date.now();
+      wrap.setAttribute('aria-labelledby', title.id);
+      function done(ok) {
+        document.removeEventListener('keydown', onKey, true);
+        wrap.remove();
+        document.body.style.overflow = '';
+        if (prev && prev.focus) prev.focus();
+        resolve(ok);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(!!opts.alert); }
+        if (e.key === 'Tab') {
+          var items = wrap.querySelectorAll('button');
+          var first = items[0], last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+      wrap.querySelectorAll('[data-dialog-cancel]').forEach(function (b) { b.addEventListener('click', function () { done(!!opts.alert); }); });
+      okBtn.addEventListener('click', function () { done(true); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(wrap);
+      document.body.style.overflow = 'hidden';
+      (cancelBtn || okBtn).focus();
+    });
+  }
+
+  // ---- Konfirmasi: <button data-confirm="Tolak work order ini?"> (opsional data-confirm-text)
   document.querySelectorAll('[data-confirm]').forEach(function (el) {
     el.addEventListener('click', function (e) {
-      if (!window.confirm(el.getAttribute('data-confirm'))) e.preventDefault();
+      if (el.getAttribute('data-confirmed') === '1') { el.removeAttribute('data-confirmed'); return; }
+      e.preventDefault();
+      var tone = el.classList.contains('ok') ? 'ok' : (el.classList.contains('secondary') ? 'brand' : 'danger');
+      dialog({
+        title: el.getAttribute('data-confirm'),
+        text: el.getAttribute('data-confirm-text'),
+        ok: (el.getAttribute('data-confirm-ok') || el.textContent).trim(),
+        tone: tone
+      }).then(function (ok) {
+        if (!ok) return;
+        if (el.form && el.form.requestSubmit) { el.form.requestSubmit(el); return; }
+        el.setAttribute('data-confirmed', '1');
+        el.click();
+      });
     });
   });
 
@@ -68,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var max = Number(input.getAttribute('data-max') || 6);
       box.innerHTML = '';
       if (input.files.length > max) {
-        alert('Maksimal ' + max + ' gambar');
+        dialog({ title: 'Maksimal ' + max + ' gambar', text: 'Pilih ulang paling banyak ' + max + ' gambar.', alert: true, tone: 'brand' });
         input.value = '';
         return;
       }
