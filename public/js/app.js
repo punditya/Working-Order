@@ -34,6 +34,61 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (e) { /* ignore */ }
   }
 
+  // ---- Menu akun (pojok kanan atas, seperti L&B): My Account / Clear Site Data / Logout
+  var menus = document.querySelectorAll('[data-user-menu]');
+  function closeMenus(except) {
+    menus.forEach(function (m) {
+      if (m === except) return;
+      var pop = m.querySelector('[role="menu"]');
+      if (pop && !pop.hidden) { pop.hidden = true; m.querySelector('[data-um-toggle]').setAttribute('aria-expanded', 'false'); }
+    });
+  }
+  menus.forEach(function (m) {
+    var btn = m.querySelector('[data-um-toggle]');
+    var pop = m.querySelector('[role="menu"]');
+    btn.addEventListener('click', function () {
+      var open = pop.hidden;
+      closeMenus(m);
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  });
+  document.addEventListener('mousedown', function (e) {
+    if (e.target.closest && (e.target.closest('[data-user-menu]') || e.target.closest('.wo-dialog'))) return;
+    closeMenus(null);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(null); });
+  // Clear Site Data: cache, service worker, storage browser untuk situs ini (tema & sesi login tetap).
+  document.querySelectorAll('[data-clear-site]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var label = b.querySelector('[data-clear-label]');
+      b.disabled = true;
+      label.textContent = 'Membersihkan…';
+      var keep = null;
+      try { keep = localStorage.getItem('wo-theme'); } catch (e) { /* ignore */ }
+      var csrf = (document.querySelector('input[name="_csrf"]') || {}).value || '';
+      var jobs = [fetch('/clear-site-data', { method: 'POST', headers: { 'X-CSRF-Token': csrf }, cache: 'no-store', credentials: 'same-origin' })];
+      if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+      Promise.all(jobs.map(function (p) { return p.catch(function () {}); })).then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); if (keep) localStorage.setItem('wo-theme', keep); } catch (e) { /* ignore */ }
+        label.textContent = 'Data situs dibersihkan';
+        setTimeout(function () { window.location.reload(); }, 1000);
+      });
+    });
+  });
+  // Foto profil dari Accounts gagal dimuat → inisial.
+  document.querySelectorAll('img[data-avatar-img]').forEach(function (img) {
+    function fallback() {
+      var s = document.createElement('span');
+      s.className = img.className;
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = img.getAttribute('data-initials') || '?';
+      img.replaceWith(s);
+    }
+    if (img.complete && img.naturalWidth === 0) fallback(); else img.addEventListener('error', fallback);
+  });
+
   // ---- Drawer navigasi (mobile / tablet)
   var sidebar = document.getElementById('sidebar');
   var backdrop = document.querySelector('.backdrop');

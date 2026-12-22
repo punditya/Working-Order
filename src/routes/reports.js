@@ -8,10 +8,10 @@ const { todayLocal } = require('../time');
 
 const router = express.Router();
 
-/** Non-engineering users may only report on their own department. */
-function scopedFilters(req) {
+/** Filter Work Orders/laporan. Selain Engineering & manajemen, hanya departemen sendiri. */
+function reportFilters(req) {
   const q = req.query;
-  const f = { status: q.status || '', from: q.from || '', to: q.to || '', department_id: q.department_id || '' };
+  const f = { q: String(q.q || '').trim().slice(0, 100), status: q.status || '', from: q.from || '', to: q.to || '', department_id: q.department_id || '' };
   if (!ALL_ACCESS_ROLES.includes(req.user.role)) f.department_id = String(req.user.department_id || -1);
   if (q.technician_id) f.technician_id = q.technician_id;
   return f;
@@ -23,26 +23,21 @@ function deptName(id) {
   return d ? d.name : null;
 }
 
+// Laporan sudah digabung ke Work Orders: alamat lama diarahkan.
 router.get('/reports', requireLogin, (req, res) => {
-  const filters = scopedFilters(req);
-  const { rows, summary } = reports.build(req.user, filters);
-  res.render('reports', {
-    title: 'Laporan', filters, rows, summary,
-    departments: db.get().prepare('SELECT * FROM departments ORDER BY name').all(),
-    canPickDept: ALL_ACCESS_ROLES.includes(req.user.role),
-    qs: new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString(),
-  });
+  const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v)).toString();
+  res.redirect(301, '/wo' + (qs ? '?' + qs : ''));
 });
 
-router.get('/reports/export.pdf', requireLogin, (req, res) => {
-  const filters = scopedFilters(req);
+router.get(['/wo/export.pdf', '/reports/export.pdf'], requireLogin, (req, res) => {
+  const filters = reportFilters(req);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="laporan-wo-${todayLocal()}.pdf"`);
   reports.pdf(req.user, filters, deptName(filters.department_id), res);
 });
 
-router.get('/reports/export.xlsx', requireLogin, asyncH(async (req, res) => {
-  const filters = scopedFilters(req);
+router.get(['/wo/export.xlsx', '/reports/export.xlsx'], requireLogin, asyncH(async (req, res) => {
+  const filters = reportFilters(req);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="laporan-wo-${todayLocal()}.xlsx"`);
   await reports.excel(req.user, filters, deptName(filters.department_id), res);
@@ -50,3 +45,4 @@ router.get('/reports/export.xlsx', requireLogin, asyncH(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.reportFilters = reportFilters;

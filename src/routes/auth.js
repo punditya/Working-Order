@@ -62,7 +62,7 @@ router.get('/api/auth/callback/alana', async (req, res, next) => {
   const { claims, next: to } = result;
   let userId;
   try {
-    userId = accounts.syncUser({ email: claims.email, name: claims.name, access: claims.access });
+    userId = accounts.syncUser({ email: claims.email, name: claims.name, access: claims.access, profile: accounts.profileOf(claims) });
   } catch (e) {
     return next(e);
   }
@@ -89,7 +89,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (r) {
       let userId;
       try {
-        userId = accounts.syncUser({ email, name: r.name, access: r.access });
+        userId = accounts.syncUser({ email, name: r.name, access: r.access, profile: r.profile });
       } catch (e) {
         return next(e);
       }
@@ -120,26 +120,34 @@ router.post('/logout', (req, res) => {
   req.session.destroy(() => res.redirect(viaAccounts ? accounts.logoutUrl() : '/login?logout=1'));
 });
 
-router.get('/profile', requireLogin, (req, res) => res.render('profile', { title: 'Profil' }));
+// Profil (seperti L&B): data dari Alana Accounts, hanya-baca. Ganti password hanya untuk login lokal (cadangan Administrator).
+const viaAccounts = (req) => Boolean(req.session.accounts) && accounts.enabled();
+router.get('/profile', requireLogin, (req, res) => res.render('profile', {
+  title: 'Profil Saya', viaAccounts: viaAccounts(req), accountsUrl: accounts.enabled() ? accounts.accountUrl() : null,
+}));
 
-router.post('/profile', requireLogin, (req, res) => {
-  const { phone = '', current_password = '', new_password = '' } = req.body;
+router.post('/profile/password', requireLogin, (req, res) => {
+  if (viaAccounts(req)) return res.redirect('/profile');
+  const { current_password = '', new_password = '' } = req.body;
   const conn = db.get();
-  conn.prepare('UPDATE users SET phone = ? WHERE id = ?').run(String(phone).trim() || null, req.user.id);
-  if (new_password) {
-    const u = conn.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
-    if (!bcrypt.compareSync(String(current_password), u.password_hash)) {
-      flash(req, 'error', 'Password lama salah');
-      return res.redirect('/profile');
-    }
-    if (String(new_password).length < 6) {
-      flash(req, 'error', 'Password baru minimal 6 karakter');
-      return res.redirect('/profile');
-    }
-    conn.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(new_password), 10), req.user.id);
+  const u = conn.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!bcrypt.compareSync(String(current_password), u.password_hash)) {
+    flash(req, 'error', 'Password lama salah');
+    return res.redirect('/profile');
   }
-  flash(req, 'success', 'Profil disimpan');
+  if (String(new_password).length < 6) {
+    flash(req, 'error', 'Password baru minimal 6 karakter');
+    return res.redirect('/profile');
+  }
+  conn.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(new_password), 10), req.user.id);
+  flash(req, 'success', 'Password diganti');
   res.redirect('/profile');
+});
+
+// Menu akun → Clear Site Data: hapus cache HTTP browser untuk situs ini (sesi login tetap).
+router.post('/clear-site-data', requireLogin, (req, res) => {
+  res.set('Clear-Site-Data', '"cache"');
+  res.status(204).end();
 });
 
 module.exports = router;

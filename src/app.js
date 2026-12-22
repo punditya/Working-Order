@@ -14,6 +14,15 @@ const { icon } = require('./icons');
 /** Routes that accept multipart uploads; they verify CSRF after parsing. */
 const MULTIPART_ROUTES = [/^\/wo\/new$/, /^\/wo\/\d+\/complete$/];
 
+function hotelLogos(code) {
+  const royal = { src: '/static/logos/royal-alana-240.png', alt: 'The Royal Alana Yogyakarta' };
+  const alana = { src: '/static/logos/alana-240.png', alt: 'The Alana Yogyakarta' };
+  const c = String(code || '').toUpperCase();
+  if (c.includes('ROYAL')) return [royal];
+  if (c.includes('ALANA')) return [alana];
+  return [royal, alana];
+}
+
 function createApp() {
   const app = express();
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -24,7 +33,7 @@ function createApp() {
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
-        defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], scriptSrc: ["'self'"],
+        defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:', ...(config.accounts.issuer ? [config.accounts.issuer] : [])], scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
         // Login / logout lewat Alana Accounts: form diteruskan (redirect) ke alamat Accounts.
         formAction: ["'self'", ...(config.accounts.issuer ? [config.accounts.issuer] : [])], frameAncestors: ["'none'"],
@@ -65,6 +74,10 @@ function createApp() {
   Object.assign(app.locals, constants, time, {
     appName: config.appName, assetVersion: assetVersion(), maxCeExtensions: config.escalation.maxCeExtensions, icon,
     STATUS_BADGE: { PENDING_HOD: 'warn', PENDING_ASSIGNMENT: 'warn', IN_PROGRESS: 'run', WAITING_VALIDATION: 'warn', COMPLETED: 'ok', REJECTED: '', CANCELLED: '' },
+    // Logo hotel di topbar (seperti L&B): hotel WO ini (ACCOUNTS_HOTEL), kosong = kedua hotel.
+    hotelLogos: hotelLogos(config.accounts.hotel),
+    accountsUrl: require('./accounts').enabled() ? require('./accounts').accountUrl() : null,
+    escapeHtml: (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
     initials: (name) => String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?',
   });
   app.use((req, res, next) => { res.locals.path = req.path; res.locals.query = req.query; next(); });
@@ -73,6 +86,7 @@ function createApp() {
   app.use(require('./routes/dashboard'));
   app.use(require('./routes/workorders'));
   app.use(require('./routes/reports'));
+  app.use(require('./routes/defects'));
   app.use(require('./routes/notifications'));
   app.use(require('./routes/admin'));
   app.use(require('./routes/notificationsApi'));

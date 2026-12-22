@@ -1,15 +1,42 @@
 <%- include('partials/header') %>
-<div class="page-h"><div><h1>Profil</h1><p><strong><%= user.full_name %></strong> (<%= user.username %>) · <%= ROLES[user.role] %><%= user.department_name ? ' · ' + user.department_name : '' %></p></div></div>
-<form method="post" action="/profile" class="card narrow">
-  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <div class="card-b lg vstack">
-    <div><label for="ph">Nomor WhatsApp</label><input id="ph" name="phone" value="<%= user.phone || '' %>" placeholder="081234567890"><p class="hint">Notifikasi work order dikirim ke nomor ini.</p></div>
-    <fieldset class="vstack">
-      <legend>Ganti password (opsional)</legend>
-      <div><label for="cp">Password lama</label><input id="cp" type="password" name="current_password" autocomplete="current-password"></div>
-      <div><label for="np">Password baru</label><input id="np" type="password" name="new_password" minlength="6" autocomplete="new-password"></div>
-    </fieldset>
-    <div><button class="btn">Simpan</button></div>
-  </div>
-</form>
+<%
+  var waStatus = !user.phone ? 'Belum diisi' : (user.phone_validated_at ? 'Terverifikasi' : 'Belum diverifikasi');
+  var info = [
+    ['Nama', user.full_name],
+    ['Email', user.email || '—'],
+    ['Role', ROLES[user.role]],
+    ['Departemen', user.department_name || '—'],
+    ['Nomor WhatsApp', user.phone ? (user.phone.indexOf('62') === 0 ? '0' + user.phone.slice(2) : user.phone) : '—'],
+    ['Status WhatsApp', waStatus],
+  ];
+%>
+<div class="narrow vstack">
+  <div class="page-h"><div><h1>Profil Saya</h1><p>Data akun Anda di Working Order.</p></div></div>
+  <section class="card" data-testid="profile-card">
+    <div class="card-b lg">
+      <div class="profile-head">
+        <% if (user.avatar_url) { %><img class="avatar xl" src="<%= user.avatar_url %>" alt="" referrerpolicy="no-referrer" data-avatar-img data-initials="<%= initials(user.full_name) %>"><% } else { %><span class="avatar xl"><%= initials(user.full_name) %></span><% } %>
+        <div><b><%= user.full_name %></b><small><%= user.email || user.username %></small></div>
+      </div>
+      <dl class="info-grid">
+        <% info.forEach(function (row) { %><div><dt><%= row[0] %></dt><dd><%= row[1] %></dd></div><% }) %>
+      </dl>
+      <% if (accountsUrl) { %>
+      <p class="hint profile-note">Nama, foto, role, departemen, dan nomor WhatsApp dikelola di <a href="<%= accountsUrl %>" target="_blank" rel="noopener">Alana Accounts</a>.</p>
+      <% } %>
+    </div>
+  </section>
+  <% if (!viaAccounts && user.role === 'admin') { %>
+  <form method="post" action="/profile/password" class="card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="card-b lg vstack">
+      <h2 class="h-sm">Ganti Password</h2>
+      <p class="hint">Untuk login cadangan dengan username &amp; password lokal.</p>
+      <div><label for="cp">Password lama</label><input id="cp" type="password" name="current_password" autocomplete="current-password" required></div>
+      <div><label for="np">Password baru</label><input id="np" type="password" name="new_password" minlength="6" autocomplete="new-password" required></div>
+      <div><button class="btn">Simpan password</button></div>
+    </div>
+  </form>
+  <% } %>
+</div>
 <%- include('partials/footer') %>

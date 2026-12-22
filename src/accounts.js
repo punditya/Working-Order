@@ -2,7 +2,7 @@
 /**
  * Login lewat Alana Accounts (accounts.alanayogya.id), SSO pusat web Alana.
  * Accounts menampilkan layar "Pilih akun" Google dan menentukan siapa yang boleh
- * masuk WO beserta role-nya (Accounts → Manajemen User → akses "Working Order").
+ * masuk WO beserta role, departemen, dan nomor WhatsApp-nya (Accounts → User Managements → Assignment).
  * Login username & password lokal tetap tersedia (cadangan Administrator).
  *
  * .env: ACCOUNTS_ISSUER, ACCOUNTS_CLIENT_ID, ACCOUNTS_CLIENT_SECRET.
@@ -49,55 +49,32 @@ function isAccess(a) {
  * Accounts can give a different role per hotel (access.hotel_access). When ACCOUNTS_HOTEL names this
  * WO's hotel (e.g. ROYAL_ALANA), the role/department for that hotel are used, and people without
  * that hotel get no access. Without ACCOUNTS_HOTEL (or older Accounts) the one role is used as before.
+ * Role WO = role web Working Order yang dipilih di Accounts (tab Assignment): staff, hod, technician, dst.
  */
 function forHotel(access) {
   if (!isAccess(access)) return null;
   const hotel = config.accounts.hotel;
   const list = Array.isArray(access.hotel_access) ? access.hotel_access : [];
-  if (!hotel || list.length === 0) {
-    // Satu role Accounts di semua hotel → aturan role (Admin → Role Accounts) tetap berlaku.
-    const roles = [...new Set(list.map((x) => x && x.user_role).filter(Boolean))];
-    return withRule(roles.length === 1 ? { ...access, user_role: roles[0] } : access);
-  }
+  if (!hotel || list.length === 0) return access;
   const h = list.find((x) => x && String(x.hotel).toUpperCase() === hotel.toUpperCase());
   if (!h) return null;
-  return withRule({ ...access, role: h.role, role_name: h.role_name, user_role: h.user_role, department: h.department || access.department, sub_role: h.sub_role, permissions: h.permissions || access.permissions });
+  return {
+    ...access, role: h.role, role_name: h.role_name, user_role: h.user_role,
+    department: h.department || access.department,
+    department_name: h.department ? h.department_name : access.department_name,
+    sub_role: h.sub_role, permissions: h.permissions || access.permissions,
+  };
 }
 
-/** Aturan per role Accounts (master Roles): { MANAGER: 'hod', SUPERVISOR: 'eng_spv', ... }. */
-function roleRules() {
-  try {
-    const row = db.get().prepare("SELECT value FROM app_settings WHERE key = 'accounts_roles'").get();
-    const v = row ? JSON.parse(row.value) : {};
-    return v && typeof v === 'object' ? v : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveRoleRules(rules, userId) {
-  const clean = {};
-  for (const [k, v] of Object.entries(rules || {})) if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && ROLES[v]) clean[k] = v;
-  db.get().prepare(
-    `INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('accounts_roles', ?, datetime('now'), ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
-  ).run(JSON.stringify({ ...roleRules(), ...clean }), userId || null);
-}
-
-/** Role WO menurut aturan role Accounts (bila Administrator mengaturnya), selain itu role dari Accounts. */
-function withRule(access) {
-  const rule = access.user_role ? roleRules()[access.user_role] : null;
-  return rule && ROLES[rule] ? { ...access, role: rule } : access;
-}
-
-/** Master Roles Accounts (GET /api/v1/roles) untuk halaman Admin → Role Accounts. Throws bila Accounts tidak terjangkau. */
-async function fetchRoles() {
-  const res = await fetch(`${config.accounts.issuer}/api/v1/roles`, { headers: { Authorization: basicAuth() }, signal: AbortSignal.timeout(5000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.json();
-  return (Array.isArray(body.roles) ? body.roles : [])
-    .filter((r) => r && typeof r.key === 'string' && typeof r.name === 'string')
-    .map((r) => ({ key: r.key, name: r.name, isActive: r.is_active !== false, defaultRole: mapRole({ role: r.default_role }) }));
+/** Nomor WhatsApp & foto dari Accounts (klaim phone_number / phone_number_verified / picture). */
+function profileOf(src) {
+  const s = src || {};
+  const phone = typeof s.phone_number === 'string' ? s.phone_number.replace(/^\+/, '') : null;
+  return {
+    phone: phone && /^\d{8,16}$/.test(phone) ? phone : null,
+    phoneVerified: s.phone_number_verified === true,
+    picture: typeof s.picture === 'string' && /^https?:\/\//.test(s.picture) ? s.picture : null,
+  };
 }
 
 /** Step 1: URL to Accounts (PKCE + state + nonce kept in the session). */
@@ -162,11 +139,23 @@ async function finish(req) {
   return { next: pending.next, claims: c };
 }
 
-/** Department in WO with the same code as the Accounts department (e.g. FO, HK). */
-function departmentId(code) {
+/**
+ * Departemen WO dengan kode yang sama di Accounts (mis. FO, HK). Belum ada → dibuat dari nama di Accounts
+ * (departemen dikelola di Accounts, bukan di WO). Nama sudah ada dengan kode lain → kodenya diikuti.
+ */
+function departmentId(code, name) {
   if (!code) return null;
-  const d = db.get().prepare('SELECT id FROM departments WHERE code = ? COLLATE NOCASE').get(String(code));
-  return d ? d.id : null;
+  const conn = db.get();
+  const d = conn.prepare('SELECT id FROM departments WHERE code = ? COLLATE NOCASE').get(String(code));
+  if (d) return d.id;
+  const label = String(name || code).trim().slice(0, 80);
+  const byName = conn.prepare('SELECT id FROM departments WHERE name = ? COLLATE NOCASE').get(label);
+  if (byName) {
+    conn.prepare('UPDATE departments SET code = ? WHERE id = ?').run(String(code), byName.id);
+    return byName.id;
+  }
+  const eng = /^ENG/i.test(code) || /engineering/i.test(label) ? 1 : 0;
+  return Number(conn.prepare('INSERT INTO departments (name, code, is_engineering) VALUES (?,?,?)').run(label, String(code), eng).lastInsertRowid);
 }
 
 function uniqueUsername(email) {
@@ -178,24 +167,39 @@ function uniqueUsername(email) {
 }
 
 /**
- * The WO user for an Accounts login: matched by email (Admin → Pengguna → Email).
- * Not found = created. Role (and department, when Accounts' code exists in WO)
- * follow Accounts; other WO data (No. WhatsApp, etc.) stays as set here.
+ * The WO user for an Accounts login: matched by email. Not found = created.
+ * Role, departemen, nomor WhatsApp, dan foto mengikuti Accounts (user dikelola di Accounts).
+ * Nomor kosong di Accounts → nomor lama di WO tetap dipakai.
  */
-function syncUser({ email, name, access }) {
+function syncUser({ email, name, access, profile }) {
   const conn = db.get();
   const role = mapRole(access);
-  const dept = departmentId(access.department);
+  const dept = departmentId(access.department, access.department_name);
+  const p = profile || {};
   const mail = String(email).trim().toLowerCase();
   const u = conn.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').get(mail);
+  let id;
   if (u) {
-    conn.prepare('UPDATE users SET role = ?, department_id = COALESCE(?, department_id), active = 1 WHERE id = ?').run(role, dept, u.id);
-    return u.id;
+    conn.prepare('UPDATE users SET role = ?, department_id = COALESCE(?, department_id), full_name = COALESCE(?, full_name), active = 1 WHERE id = ?')
+      .run(role, dept, name ? String(name).slice(0, 100) : null, u.id);
+    id = u.id;
+  } else {
+    const r = conn.prepare(
+      'INSERT INTO users (username, password_hash, full_name, role, department_id, email, active) VALUES (?,?,?,?,?,?,1)'
+    ).run(uniqueUsername(mail), bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), name || mail, role, dept, mail);
+    id = Number(r.lastInsertRowid);
   }
-  const r = conn.prepare(
-    'INSERT INTO users (username, password_hash, full_name, role, department_id, email, active) VALUES (?,?,?,?,?,?,1)'
-  ).run(uniqueUsername(mail), bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), name || mail, role, dept, mail);
-  return Number(r.lastInsertRowid);
+  if (profile) conn.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(p.picture || null, id);
+  if (p.phone) {
+    const cur = conn.prepare('SELECT phone, phone_validated_at FROM users WHERE id = ?').get(id);
+    if (cur.phone !== p.phone) {
+      conn.prepare('UPDATE users SET phone = ?, phone_validated_at = ?, wa_chat_id = NULL WHERE id = ?')
+        .run(p.phone, p.phoneVerified ? new Date().toISOString() : null, id);
+    } else if (p.phoneVerified && !cur.phone_validated_at) {
+      conn.prepare('UPDATE users SET phone_validated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    }
+  }
+  return id;
 }
 
 /** Current access according to Accounts (null role = no longer allowed). Throws if Accounts cannot be reached. */
@@ -209,7 +213,7 @@ async function checkAccess(email) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
   const access = body.allowed === true ? forHotel(body.access) : null;
-  return access && mapRole(access) ? { access, name: body.user && body.user.name } : null;
+  return access && mapRole(access) ? { access, name: body.user && body.user.name, profile: profileOf(body.user) } : null;
 }
 
 /**
@@ -227,7 +231,7 @@ async function passwordLogin(email, password) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.json();
   const access = body.allowed === true && isAccess(body.access) && body.access.app === config.accounts.clientId ? forHotel(body.access) : null;
-  return access && mapRole(access) ? { access, name: body.user && body.user.name } : null;
+  return access && mapRole(access) ? { access, name: body.user && body.user.name, profile: profileOf(body.user) } : null;
 }
 
 /**
@@ -242,7 +246,7 @@ function recheck(req, res, next) {
     if (!r) {
       return req.session.destroy(() => res.redirect('/login?error=AccountsDenied'));
     }
-    syncUser({ email: s.email, name: r.name, access: r.access });
+    syncUser({ email: s.email, name: r.name, access: r.access, profile: r.profile });
     s.checkedAt = Date.now();
     next();
   }).catch((e) => {
@@ -252,6 +256,9 @@ function recheck(req, res, next) {
   });
 }
 
+/** Halaman profil user di Alana Accounts (My Profile). */
+const accountUrl = () => new URL('/account', config.accounts.issuer).toString();
+
 /** Sign out of Accounts too, then back to this app's login page. */
 function logoutUrl() {
   const url = new URL('/oauth/logout', config.accounts.issuer);
@@ -260,4 +267,4 @@ function logoutUrl() {
   return url.toString();
 }
 
-module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, mapRole, passwordLogin, forHotel, roleRules, saveRoleRules, fetchRoles };
+module.exports = { enabled, authorizeUrl, finish, syncUser, recheck, logoutUrl, accountUrl, mapRole, passwordLogin, forHotel, profileOf };
