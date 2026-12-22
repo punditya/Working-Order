@@ -151,6 +151,7 @@ const MIGRATIONS = {
     phone_validated_at: 'TEXT',
     wa_chat_id: 'TEXT',
     email: 'TEXT', // akun Google di Alana Accounts (login SSO dicocokkan lewat email)
+    avatar_url: 'TEXT', // foto profil dari Alana Accounts
   },
 };
 

@@ -6,6 +6,8 @@ const wos = require('../services/workorders');
 const { upload, saveImages, filePath, MAX_FILES } = require('../services/uploads');
 const { requireLogin, verifyCsrf, flash, asyncH } = require('../middleware');
 const { fromLocalInput, todayLocal } = require('../time');
+const { STATUS_GROUP, ALL_ACCESS_ROLES } = require('../constants');
+const { reportFilters } = require('./reports');
 
 const router = express.Router();
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('route')));
@@ -23,12 +25,21 @@ function loadVisible(req, res) {
   return wo;
 }
 
+// Work Orders + Laporan dalam satu halaman: filter, ringkasan, daftar, dan export PDF/Excel (routes/reports.js).
 router.get('/wo', requireLogin, (req, res) => {
-  const filters = {
-    status: req.query.status || '', department_id: req.query.department_id || '',
-    q: (req.query.q || '').trim(), from: req.query.from || '', to: req.query.to || '',
-  };
-  res.render('wo/list', { title: 'Work Orders', items: wos.list(req.user, filters), filters, departments: departments() });
+  const filters = reportFilters(req);
+  const items = wos.list(req.user, { ...filters, limit: 5000 });
+  const summary = { total: items.length, Pending: 0, 'On Progress': 0, Selesai: 0, 'Ditolak/Batal': 0, overdue: 0, lateDone: 0 };
+  for (const w of items) {
+    if (summary[STATUS_GROUP[w.status]] !== undefined) summary[STATUS_GROUP[w.status]]++;
+    if (wos.isOverdue(w)) summary.overdue++;
+    if (w.status === 'COMPLETED' && w.due_at && w.completed_at > w.due_at) summary.lateDone++;
+  }
+  res.render('wo/list', {
+    title: 'Work Orders', items, summary, filters, departments: departments(),
+    canPickDept: ALL_ACCESS_ROLES.includes(req.user.role),
+    qs: new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString(),
+  });
 });
 
 router.get('/wo/new', requireLogin, (req, res) => {

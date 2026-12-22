@@ -43,7 +43,8 @@ function photoFiles(list, max) {
 function filterText(filters, deptName) {
   const parts = [];
   if (deptName) parts.push(`Departemen: ${deptName}`);
-  if (filters.status) parts.push(`Status: ${STATUS_LABEL[filters.status] || filters.status}`);
+  if (filters.q) parts.push(`Cari: ${filters.q}`);
+  if (filters.status) parts.push(`Status: ${STATUS_LABEL[filters.status] || { PENDING: 'Pending', OVERDUE: 'Lewat target' }[filters.status] || filters.status}`);
   if (filters.from || filters.to) parts.push(`Periode: ${filters.from ? fmt(filters.from, false) : '…'} s/d ${filters.to ? fmt(filters.to, false) : '…'}`);
   return parts.join('   |   ') || 'Semua data';
 }
