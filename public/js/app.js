@@ -68,6 +68,76 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
   })();
 
+  // ---- Logout otomatis bila tidak ada aktivitas di semua tab, dengan peringatan 1 menit sebelumnya.
+  // Sesi di server ikut habis bila browser ditutup (setiap permintaan memperpanjangnya).
+  (function () {
+    var minutes = Number(document.body.getAttribute('data-idle-minutes'));
+    if (!minutes) return; // belum login
+    var KEY = 'wo-last-activity';
+    var limit = minutes * 60000, warn = Math.min(60000, limit / 3);
+    var mine = 0, lastPing = Date.now(), mouse = '', done = false, dlg = null;
+    function last() {
+      var shared = 0;
+      try { shared = Number(localStorage.getItem(KEY)) || 0; } catch (e) { /* ignore */ }
+      return shared <= Date.now() ? Math.max(mine, shared) : mine;
+    }
+    function mark() { mine = Date.now(); try { localStorage.setItem(KEY, String(mine)); } catch (e) { /* ignore */ } }
+    function warning(sec) {
+      if (sec === null) { if (dlg && dlg.open) dlg.close(); return; }
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.className = 'idle-dlg';
+        dlg.setAttribute('role', 'alertdialog');
+        dlg.setAttribute('aria-labelledby', 'idle-title');
+        dlg.setAttribute('aria-describedby', 'idle-text');
+        dlg.innerHTML = '<h2 id="idle-title">Masih di sini?</h2>' +
+          '<p id="idle-text">Tidak ada aktivitas. Demi keamanan, Anda akan keluar otomatis dalam <b></b>.</p>' +
+          '<button type="button" class="btn">Tetap masuk</button>';
+        dlg.querySelector('button').addEventListener('click', stay);
+        dlg.addEventListener('cancel', function (e) { e.preventDefault(); stay(); });
+        document.body.appendChild(dlg);
+      }
+      dlg.querySelector('b').textContent = sec + ' detik';
+      if (!dlg.open) dlg.showModal();
+    }
+    function leave() {
+      done = true;
+      var go = function () { window.location.replace('/login?reason=idle'); };
+      fetch('/logout', { method: 'POST', headers: { 'X-CSRF-Token': document.body.getAttribute('data-csrf') }, redirect: 'manual', credentials: 'same-origin' }).then(go, go);
+    }
+    function check() {
+      if (done) return;
+      var idle = Date.now() - last();
+      if (idle >= limit) return leave();
+      warning(idle >= limit - warn ? Math.ceil((limit - idle) / 1000) : null);
+      // Dipakai tanpa pindah halaman (mis. mengetik lama): perpanjang sesi di server.
+      if (last() > lastPing && Date.now() - lastPing >= Math.min(60000, limit / 4)) {
+        lastPing = Date.now();
+        fetch('/api/version', { cache: 'no-store', credentials: 'same-origin' }).catch(function () { /* offline: dicoba lagi */ });
+      }
+    }
+    function stay() { if (Date.now() - last() < limit) mark(); check(); }
+    function activity(e) {
+      // Peringatan terbuka: hanya tombolnya yang berlaku, agar klik tidak mengenai isi halaman di baliknya.
+      if (done || (dlg && dlg.open)) return;
+      if (e.type === 'pointermove') {
+        // Browser bisa mengirim gerakan palsu saat isi halaman berubah di bawah kursor yang diam.
+        var at = e.screenX + ',' + e.screenY;
+        if (at === mouse) return;
+        mouse = at;
+      }
+      if (Date.now() - last() >= limit) return check(); // baru bangun dari sleep: jangan dianggap aktif lagi
+      if (Date.now() - mine < 1000) return;
+      mark();
+      check();
+    }
+    mark();
+    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, activity, { capture: true, passive: true }); });
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    setInterval(check, 1000);
+  })();
+
   // ---- Dialog Export: filter tanggal, hotel, departemen, area + format PDF/Excel
   document.querySelectorAll('[data-export-open]').forEach(function (btn) {
     var dlg = btn.parentNode.querySelector('[data-export-dialog]');

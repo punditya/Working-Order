@@ -11,6 +11,8 @@ module.exports = {
   port: num(env.PORT, 3000),
   baseUrl: (env.APP_BASE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   appName: env.APP_NAME || 'Working Order',
+  // Logout otomatis bila tidak ada aktivitas (menit). Browser yang menghitung (public/js/app.js).
+  idleMinutes: Number(env.IDLE_LOGOUT_MINUTES) > 0 ? Number(env.IDLE_LOGOUT_MINUTES) : 60,
   sessionSecret: env.SESSION_SECRET || 'dev-secret-change-me',
   tz: env.TZ_DISPLAY || 'Asia/Jakarta',
   dataDir,

@@ -621,3 +621,11 @@ html.dark .um-pop a, html.dark .um-pop button { color: var(--ink) !important; }
 .export-format label:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--brand-focus); }
 .export-error { margin: 12px 0 0; font-size: 13px; color: var(--bad-text); }
 @media (max-width: 480px) { .export-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Peringatan logout otomatis ---------- */
+.idle-dlg { margin: auto; width: calc(100% - 32px); max-width: 360px; padding: 24px; text-align: center; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 28px -8px rgb(15 23 42 / .3); }
+.idle-dlg::backdrop { background: rgb(0 0 0 / .5); }
+.idle-dlg h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.idle-dlg p { margin: 8px 0 20px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.idle-dlg p b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.idle-dlg .btn { width: 100%; }

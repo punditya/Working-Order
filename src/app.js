@@ -14,6 +14,9 @@ const { icon } = require('./icons');
 /** Routes that accept multipart uploads; they verify CSRF after parsing. */
 const MULTIPART_ROUTES = [/^\/wo\/new$/, /^\/wo\/\d+\/complete$/];
 
+/** Umur sesi di server: sedikit lebih lama dari hitungan browser (browser memberi kabar tiap 1 menit). */
+const IDLE_MS = config.idleMinutes * 60000 + Math.min(120000, config.idleMinutes * 20000);
+
 function createApp() {
   const app = express();
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -44,8 +47,13 @@ function createApp() {
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, maxAge: 7 * 24 * 3600 * 1000 },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, maxAge: IDLE_MS },
   }));
+  // Sesi yang dibuat sebelum ada logout otomatis masih menyimpan umur 7 hari.
+  app.use((req, res, next) => {
+    if (req.session.cookie.originalMaxAge > IDLE_MS) req.session.cookie.maxAge = IDLE_MS;
+    next();
+  });
   app.use(loadUser, require('./accounts').recheck, csrf, flashLocals);
   app.use((req, res, next) => {
     if (req.is('multipart/form-data')) {
@@ -63,7 +71,7 @@ function createApp() {
     } catch { return String(Date.now()); }
   }
   Object.assign(app.locals, constants, time, {
-    appName: config.appName, assetVersion: assetVersion(), maxCeExtensions: config.escalation.maxCeExtensions, icon,
+    appName: config.appName, idleMinutes: config.idleMinutes, assetVersion: assetVersion(), maxCeExtensions: config.escalation.maxCeExtensions, icon,
     STATUS_BADGE: { PENDING_HOD: 'warn', PENDING_ASSIGNMENT: 'warn', IN_PROGRESS: 'run', WAITING_VALIDATION: 'warn', COMPLETED: 'ok', REJECTED: '', CANCELLED: '' },
     // Logo hotel di topbar (seperti L&B): hotel penempatan user di Accounts (lihat middleware).
     hotelLogos: require('./hotels').logos(require('./hotels').CODES),
