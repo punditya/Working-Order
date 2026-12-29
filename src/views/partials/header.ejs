@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/static/css/style.css?v=<%= assetVersion %>">
   <script src="/static/js/app.js?v=<%= assetVersion %>" defer></script>
 </head>
-<body>
+<body<% if (user) { %> data-idle-minutes="<%= idleMinutes %>" data-csrf="<%= csrfToken %>"<% } %>>
 <% if (user) {
   var nav = [
     { href: '/', label: 'Dashboard', ic: 'dashboard', on: path === '/' },

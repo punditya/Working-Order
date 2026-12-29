@@ -32,7 +32,8 @@ const loginView = (req, extra) => ({
 router.get('/login', (req, res) => {
   if (req.user) return res.redirect('/');
   const code = typeof req.query.error === 'string' ? req.query.error : null;
-  res.render('login', loginView(req, { error: code ? (ERRORS[code] || 'Login gagal. Silakan coba lagi.') : null, errorCode: code }));
+  const idle = req.query.reason === 'idle' ? 'Anda keluar otomatis karena tidak ada aktivitas. Silakan masuk lagi.' : null;
+  res.render('login', loginView(req, { error: code ? (ERRORS[code] || 'Login gagal. Silakan coba lagi.') : idle, errorCode: code }));
 });
 
 // "Lanjutkan dengan Google": ke Alana Accounts (layar Pilih akun Google), lalu kembali ke callback di bawah.
