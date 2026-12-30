@@ -1,0 +1,40 @@
+<%#
+  Tombol Export + dialog filter (rentang tanggal, hotel, departemen, area, format PDF/Excel).
+  locals: filters, departments (opsional), canPickDept, done (Defect List), hidden ({ name: value } ikut dikirim)
+%>
+<% var xHotels = hotelsOf(user); var xHidden = typeof hidden !== 'undefined' ? hidden : {}; var xDone = typeof done !== 'undefined' && done; %>
+<button type="button" class="btn secondary" data-export-open data-testid="export-open"><%- icon('sheet') %> Export</button>
+<div class="wo-dialog export-dialog" data-export-dialog hidden>
+  <div class="wo-dialog-backdrop" data-export-close></div>
+  <form class="wo-dialog-panel export-panel" method="get" action="/wo/export" role="dialog" aria-modal="true" aria-labelledby="export-title" data-export-form>
+    <div class="export-head">
+      <h2 id="export-title" class="wo-dialog-title">Export <%= xDone ? 'Defect List' : 'Work Order' %></h2>
+      <button type="button" class="icon-btn" data-export-close aria-label="Tutup"><%- icon('x') %></button>
+    </div>
+    <% if (xDone) { %><input type="hidden" name="done" value="1"><% } %>
+    <% Object.keys(xHidden).forEach(function (k) { if (xHidden[k]) { %><input type="hidden" name="<%= k %>" value="<%= xHidden[k] %>"><% } }) %>
+    <div class="export-grid">
+      <div><label for="x-from"><%= xDone ? 'Selesai dari' : 'Dibuat dari' %></label><input id="x-from" type="date" name="from" value="<%= filters.from || '' %>"></div>
+      <div><label for="x-to">Sampai</label><input id="x-to" type="date" name="to" value="<%= filters.to || '' %>"></div>
+      <% if (xHotels.length > 1) { %>
+      <div class="full"><label for="x-hotel">Hotel</label>
+        <select id="x-hotel" name="hotel"><option value="">Semua hotel</option><% xHotels.forEach(function (h) { %><option value="<%= h %>" <%= filters.hotel === h ? 'selected' : '' %>><%= HOTELS[h].name %></option><% }) %></select></div>
+      <% } else { %><input type="hidden" name="hotel" value="<%= xHotels[0] %>"><% } %>
+      <% if (canPickDept && typeof departments !== 'undefined') { %>
+      <div class="full"><label for="x-dept">Departemen</label>
+        <select id="x-dept" name="department_id"><option value="">Semua departemen</option><% departments.forEach(function (d) { %><option value="<%= d.id %>" <%= String(filters.department_id) === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %></select></div>
+      <% } %>
+      <div class="full"><label for="x-area">Area</label>
+        <select id="x-area" name="area"><option value="">Semua area</option><% Object.keys(AREA).forEach(function (a) { %><option value="<%= a %>" <%= filters.area === a ? 'selected' : '' %>><%= AREA[a] %></option><% }) %></select></div>
+      <fieldset class="full export-format"><legend>Format</legend>
+        <label><input type="radio" name="format" value="xlsx" checked><%- icon('sheet') %><span>Excel</span></label>
+        <label><input type="radio" name="format" value="pdf"><%- icon('pdf') %><span>PDF</span></label>
+      </fieldset>
+    </div>
+    <p class="export-error" data-export-error role="alert" hidden></p>
+    <div class="wo-dialog-actions">
+      <button type="button" class="btn secondary" data-export-close>Batal</button>
+      <button class="btn" data-testid="export-submit"><%- icon('check') %> Export</button>
+    </div>
+  </form>
+</div>

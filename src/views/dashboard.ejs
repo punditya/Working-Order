@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <div class="page-h">
   <div><h1>Dashboard</h1><p>Halo, <strong><%= user.full_name %></strong> · <%= ROLES[user.role] %><%= user.department_name ? ' · ' + user.department_name : '' %></p></div>
-  <a class="btn" href="/wo/new"><%- icon('plus') %> Buat Work Order</a>
+  <a class="bell-btn" href="/notifications" data-testid="dash-bell" aria-label="Notifikasi<%= unreadCount ? ' (' + unreadCount + ' belum dibaca)' : '' %>" title="Notifikasi"><%- icon('bell') %><% if (unreadCount) { %><span class="pill hot"><%= unreadCount > 99 ? '99+' : unreadCount %></span><% } %></a>
 </div>
 <div class="kpis">
   <a class="card kpi" href="/wo?status=PENDING"><div class="k"><span class="dot warn"></span>Pending</div><div class="v"><%= counts.Pending %></div><div class="h">menunggu approval / assign</div></a>

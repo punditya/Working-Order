@@ -42,6 +42,9 @@ const STATUS_GROUP = {
   CANCELLED: 'Ditolak/Batal',
 };
 
+// Jenis area lokasi WO (filter Defect List).
+const AREA = { ROOM: 'Room', PUBLIC_AREA: 'Public Area', OFFICE: 'Office' };
+
 const PRIORITY = { LOW: 'Rendah', MEDIUM: 'Sedang', HIGH: 'Tinggi', URGENT: 'Urgent' };
 
 /** Roles that dispatch work (assign technicians, edit timeline before overdue). */
@@ -54,5 +57,5 @@ const ALL_ACCESS_ROLES = ['eng_spv', 'ace', 'ce', 'gm', 'admin'];
 const APPROVER_ROLES = ['hod', 'ce', 'gm'];
 
 module.exports = {
-  ROLES, STATUS, STATUS_LABEL, STATUS_GROUP, PRIORITY, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES,
+  ROLES, STATUS, STATUS_LABEL, STATUS_GROUP, PRIORITY, AREA, DISPATCH_ROLES, VALIDATOR_ROLES, ALL_ACCESS_ROLES, APPROVER_ROLES,
 };

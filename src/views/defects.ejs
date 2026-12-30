@@ -1,0 +1,53 @@
+<%- include('partials/header') %>
+<% var areaTabs = [['ROOM', 'Room'], ['PUBLIC_AREA', 'Public Area'], ['OFFICE', 'Office'], ['ALL', 'Semua']]; %>
+<div class="page-h">
+  <div><h1>Defect List</h1><p>Riwayat work order yang sudah dikerjakan · <%= items.length %> pekerjaan</p></div>
+  <div class="row"><%- include('partials/export-dialog', { filters: filters, departments: departments, canPickDept: canPickDept, done: true, hidden: { q: filters.q } }) %></div>
+</div>
+
+<nav class="seg-tabs" aria-label="Area">
+  <% areaTabs.forEach(function (t) { %><a href="/defects?<%= qsOf(filters, { area: t[0], floor: '' }) %>" <%- filters.tab === t[0] ? 'aria-current="page"' : '' %>><%= t[1] %></a><% }) %>
+</nav>
+
+<% if (repeat.length) { %>
+<section class="card">
+  <div class="card-h"><h2><%- icon('alert') %> Lokasi berulang</h2><span class="hint">lebih dari 1 kali dalam daftar ini</span></div>
+  <div class="card-b chips">
+    <% repeat.forEach(function (r) { %><a class="chip" href="/defects?<%= qsOf(filters, { q: r.q }) %>"><%= r.label %> <b><%= r.count %>×</b></a><% }) %>
+  </div>
+</section>
+<% } %>
+
+<section class="card">
+  <form class="card-b filters" method="get" action="/defects">
+    <input type="hidden" name="area" value="<%= filters.tab %>">
+    <div class="grow"><label for="q">Cari</label><input id="q" name="q" value="<%= filters.q %>" placeholder="No. kamar, lokasi, pekerjaan"></div>
+    <% if (floors.length || filters.floor) { %>
+    <div><label for="fl">Lantai</label>
+      <select id="fl" name="floor"><option value="">Semua lantai</option><% floors.forEach(function (f) { %><option value="<%= f %>" <%= filters.floor === String(f) ? 'selected' : '' %>>Lantai <%= f %></option><% }) %></select></div>
+    <% } %>
+    <div><label for="fr">Selesai dari</label><input id="fr" type="date" name="from" value="<%= filters.from %>"></div>
+    <div><label for="to">Sampai</label><input id="to" type="date" name="to" value="<%= filters.to %>"></div>
+    <div class="row"><button class="btn secondary"><%- icon('search') %> Tampilkan</button><% if (filters.q || filters.from || filters.to || filters.floor) { %><a class="btn secondary" href="/defects?area=<%= filters.tab %>">Reset</a><% } %></div>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Selesai</th><th>Lokasi</th><th>Pekerjaan</th><th>Area</th><th>Teknisi</th><th>Status</th><th>No. WO</th></tr></thead>
+    <tbody>
+    <% if (!items.length) { %><tr><td colspan="7" class="empty">Belum ada pekerjaan selesai untuk filter ini.</td></tr><% } %>
+    <% items.forEach(function (w) { %>
+      <tr>
+        <td class="nowrap tnum"><%= fmt(w.done_at) %></td>
+        <td class="nowrap"><strong><%= w.location %></strong></td>
+        <td class="col-title"><a class="title" href="/wo/<%= w.id %>"><%= w.title %></a><% if (w.completion_note) { %><span class="sub"><%= w.completion_note %></span><% } %></td>
+        <td class="nowrap"><%= w.area ? AREA[w.area] : '—' %></td>
+        <td><%= w.assignee_names || '-' %></td>
+        <td class="nowrap"><%- include('partials/badge', { w: w }) %></td>
+        <td class="nowrap"><a class="wo-no" href="/wo/<%= w.id %>"><%= w.wo_number %></a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('partials/footer') %>

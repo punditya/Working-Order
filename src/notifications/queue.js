@@ -313,9 +313,39 @@ function cancelPending(woId, types, reason) {
 }
 
 /** WAHA message.ack: 1 server, 2 device, 3 read, 4 played, -1 error. */
+/**
+ * WhatsApp message key ID from a WAHA serialized id "{fromMe}_{chatId}_{keyId}[_{participant}]".
+ * The chat part is not stable: WhatsApp may report receipts with the recipient's LID
+ * ("…@lid") while sendText returned the phone JID ("…@c.us"), so acks are matched on fromMe + keyId.
+ */
+function messageKeyOf(wahaId) {
+  const parts = String(wahaId || '').split('_');
+  if (parts.length < 3 || !parts[2]) return null;
+  return { fromMe: parts[0], keyId: parts[2] };
+}
+
+function findByWahaId(wahaId) {
+  const db = conn();
+  const exact = db.prepare('SELECT * FROM notification_log WHERE waha_message_id=?').get(wahaId);
+  if (exact) return exact;
+  const key = messageKeyOf(wahaId);
+  if (!key) return null;
+  const esc = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const candidates = db.prepare(
+    "SELECT * FROM notification_log WHERE waha_message_id LIKE ? ESCAPE '\\' ORDER BY notification_id DESC LIMIT 5",
+  ).all(`${esc(key.fromMe)}\\_%\\_${esc(key.keyId)}`);
+  return candidates.find((r) => {
+    const k = messageKeyOf(r.waha_message_id);
+    return k && k.fromMe === key.fromMe && k.keyId === key.keyId;
+  }) || null;
+}
+
 function applyAck(wahaId, ack, ackName) {
-  const row = conn().prepare('SELECT * FROM notification_log WHERE waha_message_id=?').get(wahaId);
-  if (!row) return false;
+  const row = findByWahaId(wahaId);
+  if (!row) {
+    log.debug('message.ack_unmatched', { waha_message_id: wahaId });
+    return false;
+  }
   const now = ctx.now();
   if (ack === -1) {
     update(row.notification_id, { status: STATUS.FAILED, error_message: `WhatsApp melaporkan gagal kirim (${ackName || 'ERROR'})` });

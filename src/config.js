@@ -11,6 +11,8 @@ module.exports = {
   port: num(env.PORT, 3000),
   baseUrl: (env.APP_BASE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   appName: env.APP_NAME || 'Working Order',
+  // Logout otomatis bila tidak ada aktivitas (menit). Browser yang menghitung (public/js/app.js).
+  idleMinutes: Number(env.IDLE_LOGOUT_MINUTES) > 0 ? Number(env.IDLE_LOGOUT_MINUTES) : 60,
   sessionSecret: env.SESSION_SECRET || 'dev-secret-change-me',
   tz: env.TZ_DISPLAY || 'Asia/Jakarta',
   dataDir,
@@ -32,6 +34,14 @@ module.exports = {
     /** Dry-run: messages are logged and marked sent, nothing is sent. Forced when WAHA_BASE_URL is empty. */
     dryRun: env.NOTIF_DRY_RUN === '1' || !env.WAHA_BASE_URL,
     schedulerIntervalSec: num(env.NOTIF_SCHEDULER_INTERVAL_SEC, 30),
+  },
+  /** Alana Accounts (SSO). Kosong = hanya login username & password. */
+  accounts: {
+    issuer: (env.ACCOUNTS_ISSUER || '').trim().replace(/\/+$/, ''),
+    clientId: (env.ACCOUNTS_CLIENT_ID || '').trim(),
+    clientSecret: (env.ACCOUNTS_CLIENT_SECRET || '').trim(),
+    /** Kode hotel WO ini di Accounts (mis. ROYAL_ALANA): role mengikuti role di hotel itu. Kosong = satu role. */
+    hotel: (env.ACCOUNTS_HOTEL || '').trim(),
   },
   admin: {
     username: env.ADMIN_USERNAME || 'admin',
