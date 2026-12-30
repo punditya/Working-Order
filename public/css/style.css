@@ -226,6 +226,10 @@ a.kpi:hover { border-color: var(--border-strong); }
 .callout.ok { border-color: var(--ok-ring); background: var(--ok-bg); color: var(--ok); }
 .callout.warn { border-color: var(--warn-ring); background: var(--warn-bg); color: var(--warn); }
 .callout.bad { border-color: var(--bad-ring); background: var(--bad-bg); color: var(--bad-text); }
+/* Pemberitahuan kuning di halaman login (keluar otomatis), sama di semua web */
+.callout.notice { border-color: var(--warn-ring); background: var(--warn-bg); color: #78350f; font-size: 14px; line-height: 1.625; }
+.callout.notice .ic { flex-shrink: 0; width: 16px; height: 16px; margin-top: 3px; color: #d97706; }
+html.dark .callout.notice, html.dark .callout.notice .ic { color: var(--warn); }
 .callout.flat { margin: 0; }
 
 /* ---------- header mobile ---------- */

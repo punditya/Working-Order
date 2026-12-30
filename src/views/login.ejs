@@ -64,7 +64,8 @@
 
       <% if (errorCode === 'AccountsDenied') { %>
         <div class="callout bad" role="alert"><%- icon('alert') %><span><b>Akun Google ini belum terdaftar</b><br><small>Silakan hubungi Administrator untuk mendapatkan akses.</small></span></div>
-      <% } else if (error) { %><div class="callout bad" role="alert"><%- icon('alert') %><span><%= error %></span></div><% } %>
+      <% } else if (error) { %><div class="callout bad" role="alert"><%- icon('alert') %><span><%= error %></span></div>
+      <% } else if (notice) { %><div class="callout notice" role="alert"><%- icon('alert') %><span><%= notice %></span></div><% } %>
 
       <% if (alana) { %>
         <%# Tautan biasa (GET), bukan form: rantai redirect Accounts -> Google diblokir CSP form-action kalau lewat form. %>
@@ -90,7 +91,7 @@
         </details>
       <% } %>
     </div>
-    <% if (loggedOut && !error) { %>
+    <% if (loggedOut && !error && !notice) { %>
     <%# Pop-up logout seperti LnB: hilang sendiri setelah 5 detik (app.js juga menghapus ?logout=1 dari URL). %>
     <div class="logout-toast" role="status" data-logout-toast><%- icon('check') %><span>Logout berhasil. Sampai jumpa kembali!</span><button type="button" aria-label="Tutup notifikasi" data-toast-close><%- icon('x', 'sm') %></button></div>
     <% } %>
